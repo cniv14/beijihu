@@ -1,0 +1,102 @@
+{
+  "api": 1,
+  "name": "花信 · 淡紫花瓣",
+  "layer": "overlay",
+  "options": [
+    {
+      "id": "petals",
+      "label": "花瓣数量",
+      "default": 10,
+      "min": 5,
+      "max": 18
+    },
+    {
+      "id": "reach",
+      "label": "扩散距离",
+      "default": 1,
+      "min": 0.5,
+      "max": 1.6
+    },
+    {
+      "id": "life",
+      "label": "消散时长（毫秒）",
+      "default": 480,
+      "min": 240,
+      "max": 900
+    }
+  ],
+  "motion": {
+    "pivotY": 0.65,
+    "down": [
+      {
+        "ms": 66,
+        "sx": 1.1,
+        "sy": 0.78,
+        "dy": 0.07,
+        "rotate": -3
+      },
+      {
+        "ms": 78,
+        "sx": 0.97,
+        "sy": 1.06,
+        "dy": -0.04,
+        "rotate": 2
+      }
+    ],
+    "delay": 70,
+    "hold": [
+      {
+        "ms": 300,
+        "sx": 1.04,
+        "sy": 0.93,
+        "rotate": -2,
+        "ease": "smooth"
+      }
+    ],
+    "up": [
+      {
+        "ms": 85,
+        "sx": 0.88,
+        "sy": 1.18,
+        "dy": -0.08,
+        "rotate": 3
+      },
+      {
+        "ms": 88,
+        "sx": 1.07,
+        "sy": 0.91,
+        "dy": 0.02,
+        "rotate": -2
+      }
+    ],
+    "reset": 125,
+    "cancel": [
+      {
+        "ms": 70,
+        "sx": 1,
+        "sy": 1,
+        "dy": 0,
+        "rotate": 0
+      }
+    ],
+    "keys": {
+      "g": {
+        "down": [
+          {
+            "ms": 85,
+            "skewX": 16,
+            "sy": 0.75
+          }
+        ],
+        "up": [
+          {
+            "ms": 105,
+            "skewX": -12,
+            "sy": 1.2
+          }
+        ],
+        "reset": 160
+      }
+    }
+  }
+}

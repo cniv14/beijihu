@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <queries><package android:name="com.fxliang.foxy"/></queries>
+ <application android:label="北极狐" android:icon="@drawable/sky" android:allowBackup="false"  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <meta-data android:name="xposedmodule" android:value="true"/>
+  <meta-data android:name="xposeddescription" android:value="小狐狸 · 自定义按键动效与 H5 背景"/>
+  <meta-data android:name="xposedminversion" android:value="93"/>
+  <meta-data android:name="xposedscope" android:resource="@array/scope"/>
+
+ </application>
+</manifest>
