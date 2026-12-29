@@ -18,7 +18,14 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width":320,"height":180},offline=True)
         page.set_content("<html></html>")
         assert page.evaluate(expr) == "missing"
+        html=html.replace("<script>",constant("LEGACY")+"<script>",1)
+        if name=="irisdeck":
+            html=html.replace("// AUTHOR\n",'// AUTHOR\nPolar.on("beat",()=>PolarUI.action("deck","#275482"));\n')
         page.set_content(html)
+        assert page.evaluate("Polar.api===1 && Object.isFrozen(Polar.settings)")
+        assert page.evaluate("""()=>{let n=0;let off=Polar.on('theme',()=>n++);__polar('theme',{});off();__polar('theme',{});return n}""")==1
+        if name=="irisdeck":
+            assert page.evaluate("""()=>{__polar('beat',{});return document.querySelector('main').style.background.includes('39, 84, 130')}""")
         assert page.evaluate(expr) is True
         assert page.locator("main i").count()==24
         assert len(page.screenshot())>2000

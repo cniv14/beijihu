@@ -26,7 +26,8 @@ final class WallLayer extends FrameLayout {
     WebView web;
     org.json.JSONObject motion;
     String config="{}";
-    boolean ready,visible;
+    boolean ready,visible,panelBeat;
+    final Runnable deadline=()->{if(web!=null&&!ready)fail(new IOException("离线页面加载超时"));};
     int generation;
     long lastMove;
     final SharedPreferences prefs;
@@ -164,7 +165,7 @@ final class WallLayer extends FrameLayout {
         return first instanceof WallLayer&&((WallLayer)first).ready;
     }
     void release(){
-        tracking=false;lastCaps=null;
+        removeCallbacks(deadline);tracking=false;lastCaps=null;
         if(sounds!=null){sounds.close();sounds=null;}
         motion=null;
         generation++;ready=false;visible=false;
@@ -242,12 +243,12 @@ final class WallLayer extends FrameLayout {
                 String path=u.getPath();
                 String k=path==null||path.isEmpty()?"":path.substring(1);
                 byte[] data=pack.files.get(k);
-                if(!u.toString().startsWith(ROOT)||data==null||k.endsWith(".wav")||!req.getMethod().equals("GET")||
+                if(!u.toString().equals(ROOT+k)||k.equals("wallpaper.json")||data==null||k.endsWith(".wav")||!req.getMethod().equals("GET")||
                    (req.isForMainFrame()?!k.equals("index.html"):k.endsWith(".html"))||k.equals("layout.json"))
                     return new WebResourceResponse("text/plain","utf-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
                 HashMap<String,String> headers=new HashMap<>();
                 headers.put("Content-Security-Policy",POLICY);
-                headers.put("Access-Control-Allow-Origin","*");
+                headers.put("Referrer-Policy","no-referrer");
                 headers.put("Cache-Control","no-store");
                 headers.put("X-Content-Type-Options","nosniff");
                 headers.put("Permissions-Policy","camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=()");
@@ -259,11 +260,11 @@ final class WallLayer extends FrameLayout {
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(web!=v||!url.equals(ROOT+"index.html"))return;
-                ready=true;emit("settings",config);emit("ready","{preview:"+preview+",layer:'"+Slots.NAMES[slot]+"'}");size();visibility();
+                removeCallbacks(deadline);ready=true;emit("settings",config);emit("ready","{preview:"+preview+",layer:'"+Slots.NAMES[slot]+"'}");size();visibility();
             }
         });
         addView(w,-1,-1);
-        w.loadUrl(ROOT+"index.html");
+        postDelayed(deadline,12000);w.loadUrl(ROOT+"index.html");
     }
     void emit(String name,String data){
         if(ready&&web!=null)web.evaluateJavascript("window.__polar&&window.__polar('"+name+"',"+data+")",null);
@@ -384,7 +385,11 @@ final class WallLayer extends FrameLayout {
     static void feedback(View key,MotionEvent e,InputMethodService ime){
         WallLayer root=find(key);
         if(root==null||root.group==null||!safe(ime))return;
-        if(e.getActionMasked()==MotionEvent.ACTION_DOWN)root.group[1].art.press(key);
+        if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+            root.group[1].art.press(key);
+            WallLayer base=root.group[0];
+            if(base.panelBeat&&base.pageLayer instanceof PolarPanel)((PolarPanel)base.pageLayer).beat();
+        }
         for(WallLayer layer:root.group){
             if(!layer.visible)continue;
             boolean coords=layer.prefs.getBoolean("touch_"+layer.id,false);

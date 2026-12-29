@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "北极狐动效包 API 1",
+  "title": "北极狐动效包 API 1 和 2",
   "type": "object",
   "required": ["api","name"],
   "properties": {
-    "api": {"const":1},
+    "api": {"enum":[1,2]},
     "name": {"type":"string","minLength":1,"maxLength":48,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},
     "layer": {"enum":["background","surface","overlay"],"default":"background"},
     "sounds": {

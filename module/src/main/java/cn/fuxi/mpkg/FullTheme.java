@@ -60,9 +60,9 @@ final class FullTheme {
             check(reader.peek()==JsonToken.END_DOCUMENT);
         }
         SharedTheme.only(doc,"api","id","version","themes","defaultTheme","controls","keys","media","background",
-            "effect","pages","pattern","keyHtml","appearance","wheel");
+            "effect","layout","pages","pattern","keyHtml","appearance","wheel");
         boolean reduced=false;
-        for(String field:new String[]{"pages","pattern","keyHtml","appearance","wheel"})
+        for(String field:new String[]{"layout","pages","pattern","keyHtml","appearance","wheel"})
             if(doc.remove(field)!=null)reduced=true;
         JSONObject keys=doc.optJSONObject("keys");
         if(keys!=null)for(String field:new String[]{"marks","icons","styles"})
@@ -93,6 +93,10 @@ final class FullTheme {
         check(!archive.exists()&&source.renameTo(archive));
         try{theme.save(c,id);}
         catch(Exception e){archive.delete();throw e;}
-        SharedTheme.prefs(c).edit().putString(id,theme.name+" · 已保留原包").apply();
+        android.content.SharedPreferences.Editor editor=SharedTheme.prefs(c).edit().putString(id,theme.name+" · 已保留原包");
+        if(bg!=null&&"html".equals(bg.optString("type"))&&"color".equals(bg.optString("assetKind","color"))&&
+           PaletteBroker.PATH.equals(bg.optString("assetPath",PaletteBroker.PATH))&&PaletteBroker.valid(bg.optString("paletteHost")))
+            editor.putString("host/"+id,bg.optString("paletteHost"));
+        editor.apply();
     }
 }

@@ -128,7 +128,17 @@ public final class SettingsActivity extends Activity {
         String id=exportId;busy=true;
         IO.execute(()->{
             try{
-                if(code==IMPORT)SharedTheme.install(this,uri);
+                if(code==IMPORT){
+                    String added=SharedTheme.install(this,uri);
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing())return;
+                        home();
+                        new AlertDialog.Builder(this).setTitle("已安装 · 默认离线")
+                            .setMessage("主题可能包含网页、脚本或音效。请仅启用可信内容。反馈可能暴露节奏，手动联网会暴露 IP。专用脚本不执行，授权不随包导入。")
+                            .setPositiveButton("查看主题",(d,i)->inspect(added)).setNegativeButton("稍后",null).show();
+                    });
+                    return;
+                }
                 else if(code==ORIGINAL){
                     try(InputStream in=new FileInputStream(FullTheme.original(this,id));
                         OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
@@ -203,12 +213,52 @@ public final class SettingsActivity extends Activity {
                             File original=FullTheme.original(this,id);
                             if(original.exists()&&!original.delete())throw new IOException();
                             if(!SharedTheme.file(this,id).delete())throw new IOException();
-                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id).remove("panel/"+id).remove("digest/"+id).remove("regions/"+id);
+                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id).remove("panel/"+id).remove("digest/"+id).remove("regions/"+id).remove("net/"+id).remove("host/"+id).remove("color/"+id).remove("panelBeat/"+id);
                             if(id.equals(prefs.getString("active","")))e.remove("active");
                             e.apply();changed();
                         }catch(Exception err){toast("删除失败");}
                     }).setNegativeButton("取消",null).show();
             }).setNegativeButton("返回",null).show();
+    }
+    private void networkOptions(LinearLayout fields,String id,String host,Switch beat){
+        Switch net=new Switch(this);
+        Button fetch=new Button(this);
+        fields.addView(net);fields.addView(fetch);
+        net.setText("联网权限 · "+host+"（立即生效）");
+        Runnable sync=()->{
+            boolean enabled=!prefs.getString("net/"+id,"").isEmpty();
+            net.setChecked(enabled);fetch.setEnabled(enabled);beat.setEnabled(!enabled);
+            if(enabled)beat.setChecked(false);
+            fetch.setText("手动更新主色 "+prefs.getString("color/"+id,""));
+        };
+        sync.run();
+        net.setOnClickListener(v->{
+            if(!net.isChecked()){
+                prefs.edit().remove("net/"+id).remove("color/"+id).apply();
+                sync.run();return;
+            }
+            net.setChecked(false);
+            new AlertDialog.Builder(this).setTitle("允许手动获取主色？")
+                .setMessage("仅访问 https://"+host+PaletteBroker.PATH+" 。对方能看到 IP、访问时间和网络特征。不会发送输入数据。启用后关闭此主题的网页节奏，撤销即清除缓存。")
+                .setNegativeButton("取消",null).setPositiveButton("允许",(d,i)->{
+                    prefs.edit().putString("net/"+id,UUID.randomUUID().toString()).remove("panelBeat/"+id).apply();
+                    sync.run();
+                }).show();
+        });
+        fetch.setOnClickListener(v->{
+            String grant=prefs.getString("net/"+id,"");
+            fetch.setEnabled(false);
+            IO.execute(()->{
+                String value;
+                try{value=PaletteBroker.fetch(prefs,id,host,grant);}catch(Exception e){value=null;}
+                String color=value;
+                runOnUiThread(()->{
+                    if(isDestroyed()||!PaletteBroker.granted(prefs,id,host,grant))return;
+                    if(color!=null)prefs.edit().putString("color/"+id,color).apply();
+                    toast(color==null?"未获取有效主色":"主色已更新，重新展开键盘生效");sync.run();
+                });
+            });
+        });
     }
     private void editPalette(String id){
         try{
@@ -291,6 +341,12 @@ public final class SettingsActivity extends Activity {
                 redraw[i].run();
             }
             colors.setOnCheckedChangeListener((group,checked)->{for(Runnable r:redraw)r.run();});
+            Switch beat=new Switch(this);
+            beat.setText("离线网页节奏 · 无位置，可能暴露打字节奏");
+            beat.setChecked(prefs.getBoolean("panelBeat/"+id,false));
+            if(theme.media!=null&&theme.media.panel())fields.addView(beat);
+            String host=prefs.getString("host/"+id,"");
+            if(PaletteBroker.valid(host))networkOptions(fields,id,host,beat);
             Switch feedback=new Switch(this);feedback.setText("本机触键反馈 · 仅原生绘制");
             feedback.setChecked(prefs.getBoolean("feedback/"+id,false));fields.addView(feedback);
             Map<String,Switch> gates=new HashMap<>();
@@ -371,7 +427,7 @@ public final class SettingsActivity extends Activity {
                         RadioButton picked=colors.findViewById(colors.getCheckedRadioButtonId());
                         theme.doc.put("defaultTheme",picked.getText().toString());
                         capture.forEach(Runnable::run);theme.save(this,id);
-                        prefs.edit().putInt("regions/"+id,modes[0]).putBoolean("feedback/"+id,feedback.isChecked()).putBoolean("panel/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0).putString("digest/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0?PolarPanel.fingerprint(theme.media.bytes(0)):"").putInt("media/"+id,flags[0]).apply();changed();
+                        prefs.edit().putBoolean("panelBeat/"+id,beat.isChecked()&&beat.isEnabled()).putInt("regions/"+id,modes[0]).putBoolean("feedback/"+id,feedback.isChecked()).putBoolean("panel/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0).putString("digest/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0?PolarPanel.fingerprint(theme.media.bytes(0)):"").putInt("media/"+id,flags[0]).apply();changed();
                     }catch(Exception e){toast("未能保存，原主题已保留");}
                 }).setNegativeButton("取消",null).show();
         }catch(Exception e){toast("无法读取主题配置");}

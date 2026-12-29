@@ -52,6 +52,7 @@ final class PortableView extends View {
             SharedTheme next=theme;Bitmap pixels=image;
             int flags=b==null?0:b.getInt("mask",0);
             int regions=b==null?0:b.getInt("regions",0);
+            boolean allowBeat=b!=null&&b.getBoolean("panelBeat",false);
             boolean allow=b!=null&&b.getBoolean("feedback",false);
             handler.post(()->{
                 if(!token.equals(base.request)||!layer.isAttachedToWindow())return;
@@ -60,7 +61,7 @@ final class PortableView extends View {
                 PortableView keys=layer.group[1].art;
                 keys.bind(next,null,allow);
                 int bits=next==null||next.media==null?0:flags&next.media.approved;
-                keys.mask=bits;
+                keys.mask=bits;layer.group[0].panelBeat=allowBeat;
                 keys.tap.open(app,keys.media,bits,keys.media==null?0:keys.media.volume);
                 for(int i=0;i<3;i++)layer.group[i].showPage(keys.media,bits);
             });

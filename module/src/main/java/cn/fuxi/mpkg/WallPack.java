@@ -54,5 +54,20 @@ final class WallPack {
         for(String k:new String[]{"index.html","wallpaper.json"})
             if(!files.containsKey(k)||files.get(k).length==0)throw new IOException("根目录缺少 "+k);
     }
+    void verifyDirectory(File archive)throws IOException{
+        Set<String> seen=new HashSet<>();
+        try(ZipFile z=new ZipFile(archive)){
+            if(z.size()>128)throw new IOException("压缩包目录过大");
+            for(Enumeration<? extends ZipEntry> it=z.entries();it.hasMoreElements();){
+                ZipEntry e=it.nextElement();
+                if(e.isDirectory())continue;
+                byte[] local=files.get(e.getName());
+                if(local==null||!seen.add(e.getName())||local.length!=e.getSize())throw new IOException("目录与资源不一致");
+                CRC32 crc=new CRC32();crc.update(local);
+                if(crc.getValue()!=e.getCrc())throw new IOException("资源校验失败");
+            }
+        }
+        if(!seen.equals(files.keySet()))throw new IOException("资源目录缺失");
+    }
     String text(String path){return new String(files.get(path),StandardCharsets.UTF_8);}
 }

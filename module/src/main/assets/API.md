@@ -1,4 +1,4 @@
-# 北极狐动效包 API 1
+# 北极狐动效包 API 1 和 2
 
 在小狐狸设置 → 北极狐导入 ZIP。先点预览区域，再按需允许位置反馈，应用后用「试打」检查真实按键。用「使用原外观设置」停用。位置与节奏可能推断输入，只启用可信包。试打框仍使用小狐狸原输入流程。
 
@@ -68,3 +68,15 @@ Polar.on('key', e => {
 - 桌面与 LSPosed 打开 SettingsActivity，显式启动小狐狸 MainActivity。onCreate 和 onNewIntent 只接受固定页面名，不能通过 Intent 导入、授权或应用包。版本不符时关闭分层入口。
 - 药丸适配依据为 fxliang/foxy 官方 v0.0.1 发布资产 com.fxliang.foxy-0.0.1-947-g1e581047-arm64-v8a-release.apk，SHA-256 为 ec13aa25209256f085dcdf4fbe1e2fb0430461ba6dab1e2ff9763ffdaac5b507。静态检查显示 fd1.m 与 fd1.g 调用 fd1.k(float,int,os0,View)，分别用于长按菜单外框和普通项。后者工厂在无键图且有工具图时走 c11.x，工具栏 io0.r 也使用 c11.x。仅独立模式替换 fd1.k 返回值，不拦截共用工厂、工具栏、选中分支或普通按键弹泡。
 - 模块私有偏好只通过 AppearanceProvider 按调用 UID、唯一包名及固定版本校验后返回三个外观值。创建输入视图后异步读取，不在触摸热路径访问。进程重启前可能有旧 Drawable 缓存。系统包可见性限制、读取失败或签名不匹配时保持宿主绘制。这里的签名指 Java 方法签名。
+
+## API 2 的旧包兼容
+
+在「编辑 → 分层动效」中使用 wallpaper.json。旧包无需升级。api 为整数 1 或 2 时沿用相同的 Polar.api === 1、Polar.settings、Polar.model、Polar.on 和取消订阅机制。三层、动效、触摸授权、WAV 音效及事件同上。每次导入分配独立标识，不继承旧授权。页面不得使用查询串或编码路径请求资源。未按时加载会停用该层。仅运行可信包，脚本没有联网能力。
+
+「导入主题」使用 pack.json。键区接管支持受限 Polar 兼容事件，不能依赖真实坐标、候选或按键消息。可在鸢尾模板 AUTHOR 下单独写一行：
+
+    Polar.on("beat",()=>PolarUI.action("deck","#275482"));
+
+「配置 → 离线网页节奏」默认关闭。每秒最多十次，无键名或位置。还可以订阅 ready、resize、layout、theme、visibility 和 settings。该兼容接口的 settings 是空对象，不传递其他主题或应用配置。
+
+原包带 themes 及 background.type 为 html、paletteHost 为合法域名、assetKind 为 color 的伏羲主题，可以在配置页单独授权手动获取主色。只支持 /.well-known/fuxi-color.txt 路径，HTTPS 443、公网 IPv4、HTTP/1.1 200、text/plain、Content-Length 7，响应为 #RRGGBB。主色只进入本机原生配色，脚本无权发起请求。关闭授权清空缓存，重新展开键盘生效。开关立即保存，不受配置弹窗取消影响。此功能不适用于 wallpaper.json，原生触摸和候选不经网络代理。

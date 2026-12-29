@@ -263,6 +263,14 @@ final class SharedTheme {
             String id=p.getString("active","");
             if(id.isEmpty())return out;
             SharedTheme t=read(file(c,id));
+            boolean online=!p.getString("net/"+id,"").isEmpty();
+            String color=p.getString("color/"+id,"");
+            if(online&&color.matches("#[a-fA-F0-9]{6}")){
+                JSONObject pal=t.palette();
+                pal.getJSONArray("day").put(4,color);
+                if(pal.has("night"))pal.getJSONArray("night").put(4,color);
+            }
+            out.putBoolean("panelBeat",!online&&authorized(p,id,t.media)&&p.getBoolean("panelBeat/"+id,false));
             out.putString("visual",t.doc.toString());out.putByteArray("image",t.image);
             if(t.media!=null){
                 int mask=p.getInt("media/"+id,0)&t.media.approved;

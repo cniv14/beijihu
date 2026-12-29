@@ -66,17 +66,22 @@ final class WallMenu {
             WallPack pack=new WallPack(new ByteArrayInputStream(data));
             JSONObject meta=new JSONObject(pack.text("wallpaper.json"));
             String name=meta.optString("name","").trim();
-            if(meta.optInt("api")!=1||name.isEmpty()||name.length()>48||name.matches("(?s).*\\p{Cntrl}.*"))
+            if((!Integer.valueOf(1).equals(meta.opt("api"))&&!Integer.valueOf(2).equals(meta.opt("api")))||name.isEmpty()||name.length()>48||name.matches("(?s).*\\p{Cntrl}.*"))
                 throw new IOException("请检查 api 版本和名称");
             LocalSounds.validate(pack,meta);
             if(Slots.index(meta)<0)throw new IOException("未知图层");
             dir(a).mkdirs();
-            try(FileOutputStream out=new FileOutputStream(target)){out.write(data);}
+            File tmp=File.createTempFile("layer",".part",dir(a));
+            try{
+                try(FileOutputStream out=new FileOutputStream(tmp)){out.write(data);}
+                pack.verifyDirectory(tmp);
+                if(target.exists()||!tmp.renameTo(target))throw new IOException("无法写入动效包");
+            }finally{tmp.delete();}
             Home.prefs(a).edit().putString("name_"+id,name).putString("meta_"+id,meta.toString()).apply();
             a.runOnUiThread(()->{
                 if(a.isDestroyed()||a.isFinishing())return;
                 new AlertDialog.Builder(a).setTitle("已导入 · "+name)
-                    .setMessage("预览会运行包内离线脚本。仅打开你信任的动效包。")
+                    .setMessage("API "+meta.optInt("api")+" · 预览会运行包内离线脚本，可能耗电或卡顿。位置与节奏可能暴露按键，默认关闭。仅打开可信包。")
                     .setPositiveButton("预览",(d,i)->preview(a,id)).setNegativeButton("暂不打开",null).show();
             });
         }catch(Exception e){
