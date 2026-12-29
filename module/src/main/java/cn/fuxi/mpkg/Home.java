@@ -11,6 +11,7 @@ import static cn.fuxi.mpkg.Polar.method;
 final class Home {
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("polar_features",0);}
  static Field field(Class<?> t,String n)throws Exception{Field f=t.getDeclaredField(n);f.setAccessible(true);return f;}
+ static final Set<Object> installed=Collections.newSetFromMap(new WeakHashMap<>());
  static final Map<Object,Integer> rows=new WeakHashMap<>();
  static void install(ClassLoader cl)throws Exception{
   Class<?> home=cl.loadClass("com.fxliang.foxy.ui.settings.SettingsHomeFragment");
@@ -39,12 +40,14 @@ final class Home {
     protected void beforeHookedMethod(MethodHookParam m)throws Throwable{
      if(!home.isInstance(m.thisObject)||m.args[0]==null)return;
      Object list=m.args[0];Context c=(Context)context.get(list);
-     String[] titles={"北极狐"};
-     String[] notes={"分层动效 · 触碰反馈 · 本地音效"};
-     for(int i=0;i<titles.length;i++){
-      Object row=make.newInstance(c,null);key.invoke(row,"polar_feature_"+i);
-      title.set(row,titles[i]);summary.set(row,notes[i]);rows.put(row,i);add.invoke(list,row);
-     }
+     if(installed.contains(list))return;
+     Object row=make.newInstance(c,null);
+     key.invoke(row,"polar_feature_0");
+     title.set(row,"分层动效");
+     summary.set(row,"北极狐 · 背景、键面与触碰反馈");
+     rows.put(row,0);
+     add.invoke(list,row);
+     installed.add(list);
     }
   });
   // 947 SettingsHomeFragment.Y creates exactly one preference with these two resources.
@@ -61,8 +64,8 @@ final class Home {
       for(Object row:(List<?>)children.get(m.args[0])){
        if(!c.getString((Integer)m.args[1]).equals(title.get(row))||!c.getString((Integer)m.args[2]).equals(summary.get(row)))continue;
        rows.put(row,1);
-       title.set(row,"北极狐 · H5 外观");
-       summary.set(row,"主题配置与原生界面恢复");
+       title.set(row,"主题与外观");
+       summary.set(row,"北极狐 · 接管设置与恢复原生");
        break;
       }
      }catch(Exception ignored){}

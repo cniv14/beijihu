@@ -100,31 +100,35 @@ final class WallMenu {
             for(File f:list)if(f.getName().endsWith(".zip"))ids.add(f.getName().substring(0,f.getName().length()-4));
         }
         ArrayList<String> rows=new ArrayList<>();
-        rows.add("＋  导入 ZIP 界面包");
-        rows.add(slot<0?"使用原外观设置 · 停用全部":"停用"+Slots.LABELS[slot]);
+        rows.add("导入分层动效包");
+        rows.add(slot<0?"停用全部分层动效":"停用"+Slots.LABELS[slot]);
         if(slot<0)for(int j=0;j<3;j++){
             String selected=Slots.active(p,j);
             rows.add(Slots.LABELS[j]+"  ·  "+(selected.isEmpty()?"未启用":title(a,selected))+"  ›");
         }
-        ids.removeIf(id->slot>=0&&Slots.index(WallSettings.meta(p,id))!=slot);
-        if(slot<0)rows.add("北极狐设置 · 药丸背景");
+        if(slot<0)ids.clear(); // Show installed packages only under their own layer.
+        else ids.removeIf(id->Slots.index(WallSettings.meta(p,id))!=slot);
+        if(slot<0)rows.add("主题、药丸与原生恢复");
         int offset=rows.size();
         for(String id:ids){
             int j=Slots.index(WallSettings.meta(p,id));
             rows.add(j<0?"不兼容":(id.equals(Slots.active(p,j))?"✓  ":"")+Slots.LABELS[j]+" · "+title(a,id));
         }
-        new AlertDialog.Builder(a).setTitle(slot<0?"北极狐 · 动效包":"北极狐 · "+Slots.LABELS[slot]).setItems(rows.toArray(new String[0]),(d,i)->{
+        new AlertDialog.Builder(a).setTitle(slot<0?"分层动效":"北极狐 · "+Slots.LABELS[slot]).setItems(rows.toArray(new String[0]),(d,i)->{
             if(i==0){
                 try{a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),REQUEST);}
                 catch(Exception e){Toast.makeText(a,"无法启动文件选择器",Toast.LENGTH_LONG).show();}
-            }else if(i==1)Slots.clear(p,slot);
+            }else if(i==1){
+                Slots.clear(p,slot);
+                Toast.makeText(a,"已停用 · 下次打开键盘生效",Toast.LENGTH_SHORT).show();
+            }
             else if(slot<0&&i==offset-1){
                 try{a.startActivity(new Intent().setClassName(SkyHook.MODULE,"cn.fuxi.mpkg.SettingsActivity"));}
                 catch(RuntimeException e){Toast.makeText(a,"请从桌面打开北极狐",Toast.LENGTH_LONG).show();}
             }
             else if(i<offset)open(a,i-2);
             else preview(a,ids.get(i-offset));
-        }).setNeutralButton("开发指南",(d,i)->Polar.guide(a)).setPositiveButton("试打",(d,i)->Polar.test(a)).setNegativeButton("关闭",null).show();
+        }).setNeutralButton("开发指南",(d,i)->Polar.guide(a)).setPositiveButton("试打",(d,i)->Polar.test(a)).setNegativeButton(slot<0?"关闭":"返回",(dialog,index)->{if(slot>=0)open(a);}).show();
     }
     static SeekBar slider(LinearLayout box,String name,int value){
         TextView label=new TextView(box.getContext());

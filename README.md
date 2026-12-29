@@ -23,3 +23,11 @@
 [创作者清单规范](docs/wallpaper.schema.json) · [离线检查](tools/check_examples.py) · [原创音效生成源码](tools/samples.py)。在仓库根目录运行 `python3 -B tools/check_examples.py`，需要 Python 3 和 Node.js。检查不运行网页或 Android 应用。
 
 [通用主题 · 与伏羲互通](docs/PORTABLE.md)
+
+### 离线接管预览排查（宿主 947）
+
+在北极狐选择鸢尾、浅海或冰湖，进入「配置 → H5 外观接管」。预览使用 24 个虚拟键，页面指纹与包内 panel HTML 对应。看到键面和“预览已就绪”后点「确认接管」，再点「保存」。取消配置不会写入授权。恢复可用首页「恢复原生界面」。小狐狸设置中的「分层动效」只管理宿主内分层包，进入对应层查看已安装项。
+
+只加载经过模板和声明校验的内存 HTML。固定的 .invalid 地址只作离线基址，不从该地址下载页面。无网络、文件、内容提供器或原生脚本桥。旧版 WebView 缺少 CSS inset 时使用四边定位。脚本、尺寸、布局和首帧任一阶段失败都不允许新授权。重试会重建独立 WebView。若持续失败，请提供提示文字、系统 WebView 版本和指纹前缀，不需要提供输入内容。
+
+开发检查可在装有 Playwright 和 Chromium 的环境运行 python3 tools/test_panel_browser.py。该检查使用原始 ZIP、实际布局表达式和模拟缺失 inset 的环境。Android 仍需手测窗口旋转、后台恢复、WebView 进程退出后重试、确认后保存并重启、敏感输入回退、系统输入法切换与无障碍。

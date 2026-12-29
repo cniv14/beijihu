@@ -33,15 +33,17 @@ final class Regions947 implements ViewTreeObserver.OnPreDrawListener {
                 paint=style(dp,color);target=view;tone=color;
                 view.getOverlay().add(paint);
             }
-            if(paint.getBounds().width()!=view.getWidth()||paint.getBounds().height()!=view.getHeight())
-                paint.setBounds(0,0,view.getWidth(),view.getHeight());
+            int pad=Math.min(Math.round(view.getResources().getDisplayMetrics().density*2),
+                Math.min(view.getWidth(),view.getHeight())/4);
+            if(paint.getBounds().right!=view.getWidth()-pad||paint.getBounds().bottom!=view.getHeight()-pad)
+                paint.setBounds(pad,pad,view.getWidth()-pad,view.getHeight()-pad);
         }
     }
     static GradientDrawable style(float dp,int color){
         GradientDrawable d=new GradientDrawable();
         d.setCornerRadius(dp*10);
-        d.setColor(0x10000000|(color&0xffffff));
-        d.setStroke(Math.max(1,Math.round(dp*1.5f)),0xb0000000|(color&0xffffff));
+        d.setColor(0x08000000|(color&0xffffff));
+        d.setStroke(Math.max(1,Math.round(dp)),0x66000000|(color&0xffffff));
         return d;
     }
     static Regions947 attach(WallLayer layer,SharedTheme theme,int flags){

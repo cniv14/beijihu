@@ -81,7 +81,7 @@ if __name__ == "__main__":
     assert 'style.follow||' in pill and 'p.setResult(style.drawable(target))' in pill
     assert "setBackground" not in pill and "setOnTouch" not in pill
     for slot in [-1,0,1,2]:
-        for count in [0,1,10]:
+        for count in ([0] if slot < 0 else [0,1,10]):
             offset = 2 + (4 if slot < 0 else 0)
             rows = ["import","off"] + (["base","surface","overlay","settings"] if slot < 0 else [])
             rows += list(range(count))
