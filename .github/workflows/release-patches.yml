@@ -1,4 +1,4 @@
-name: Publish verified Beijihu 1.8.1
+name: Publish verified Beijihu 1.8.2
 on:
   push:
     branches: [release/beijihu-patches]
@@ -15,19 +15,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: cniv14/beijihu
-          REV: c3ffd5a6954840c0fa4a0da731653777d7312dd4
+          REV: 7264ce08c0b1404f1d86c8593ae82834d7599534
           CERT: d480927b4ed8c7078a5110dae977552769a41e68a4c2f325fd8376b00dc271c0
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          test "$(gh api repos/$GH_REPO/git/ref/tags/v1.8.1 --jq .object.sha)" = "$REV"
-          apk=Beijihu-1.8.1-release.apk
-          gh api repos/$GH_REPO/git/blobs/dfedde75c72a9207628c2be94bffaef5ce162314 --jq .content | base64 -d > "$apk"
+          test "$(gh api repos/$GH_REPO/git/ref/tags/v1.8.2 --jq .object.sha)" = "$REV"
+          apk=Beijihu-1.8.2-release.apk
+          gh api repos/$GH_REPO/git/blobs/6cec84dffae29ab6407728ab479f44bf1575ed44 --jq .content | base64 -d > "$apk"
           for z in glacier.zip irisdeck.zip; do
             gh api "repos/$GH_REPO/contents/docs/collection/$z?ref=$REV" --jq .content | base64 -d > "$z"
           done
           cat > SHA256SUMS <<'SUMS'
-          8aec3a38e16b393be93e1781e3e4bc800187f079aec5608eeada678dc1f2f6df  Beijihu-1.8.1-release.apk
+          0445a264ae3d9a77d9310b9578c69bf2f0ced2de07af5c4ee7a1ab56d1ec7d75  Beijihu-1.8.2-release.apk
           911764af8b67f10317a46abdf12b3951cffcf94249aca35785922d63a0b531b3  glacier.zip
           58927d2cdfa7cc410c305f596b4d34c3913b9e63c702a685ae494099a43e9bbe  irisdeck.zip
           SUMS
@@ -43,18 +43,17 @@ jobs:
           test "$(grep -Ec '^Verified using v[23] scheme .*: true$' cert.txt)" = 2
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" > info
-          grep -F "package: name='cn.fuxi.foxysky' versionCode='10' versionName='1.8.1' " info
+          grep -F "package: name='cn.fuxi.foxysky' versionCode='11' versionName='1.8.2' " info
           cat > notes <<'NOTES'
-          北极狐 1.8.1 · cn.fuxi.foxysky（10），沿用 1.7 / 1.8 签名。仅适配小狐狸 0.0.1-947-g1e581047。
-          - 修复旧 WebView 键区尺寸，离线预览增加首帧校验、故障阶段提示和重试。
-          - 精简宿主内的分层动效菜单，更新为原始透明雪狐图标。
-          - 导入鸢尾或冰湖，选择主题 → 配置 → H5 外观接管 → 确认接管 → 保存，重新打开键盘。失败时保持原生。
-          - 已通过离线浏览器渲染测试，未进行 Android 真机验证。
+          北极狐 1.8.2 · cn.fuxi.foxysky（11）· 沿用 1.7 至 1.8.1 证书，适配小狐狸 0.0.1-947-g1e581047。
 
-          APK SHA-256 为 8aec3a38e16b393be93e1781e3e4bc800187f079aec5608eeada678dc1f2f6df
+          - 在「编辑 → 分层动效」打开 wallpaper.json 包。api 1 和 2 使用相同 Polar 旧分层接口，保留音效、关键帧和原有反馈授权。仅运行可信包。
+          - 在「导入主题」打开 pack.json。受限键区模板增加 Polar 生命周期及可选节奏事件。此模式不执行任意脚本，不提供真实按键或位置。
+          - 新增联网权限。仅支持含 themes 且声明兼容主色地址的 HTML 背景主题。在「配置」单独授权，手动获取固定 HTTPS 主色。默认关闭，撤销即清除缓存。该网页本身无法联网。主题位置或时序可能暴露输入规律，谨慎授权。
+          - 加强压缩包目录一致性检查、包内路径限制、加载超时恢复。安装后重新打开宿主。已通过离线测试，未进行 Android 真机验证，未向真实主题站点发请求。
           NOTES
-          gh release create v1.8.1 --verify-tag --prerelease --title '北极狐 1.8.1 · 接管预览与原图修复' --notes-file notes "$apk" SHA256SUMS glacier.zip irisdeck.zip
-          gh release download v1.8.1 --dir checked
+          gh release create v1.8.2 --verify-tag --prerelease --title '北极狐 1.8.2 · 分层兼容与联网权限' --notes-file notes "$apk" SHA256SUMS glacier.zip irisdeck.zip
+          gh release download v1.8.2 --dir checked
           cmp SHA256SUMS checked/SHA256SUMS
           cd checked
           sha256sum -c SHA256SUMS
