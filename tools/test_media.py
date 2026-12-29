@@ -37,7 +37,7 @@ class Media(unittest.TestCase):
         self.media=self.doc['media']
         self.java=(SRC/'ThemeMedia.java').read_text()
         self.hashes=re.findall(r'"([a-f0-9]{64})"',self.java)
-        self.assertEqual(3,len(self.hashes))
+        self.assertEqual(12,len(self.hashes))
 
     def test_identical(self):
         self.assertEqual(self.files,pack.read_files(FX/'docs/packs/examples/mist'))
@@ -70,7 +70,7 @@ class Media(unittest.TestCase):
         self.files[key]=b'<script>throw Error()</script>'
         self.assertNotIn(hashlib.sha256(self.files[key]).hexdigest(),self.hashes)
         self.assertEqual(pack.validate(unpack(archive(self.files))),self.doc)
-        self.assertIn('if(!REVIEW[i].equals(hex.toString()))continue;',self.java)
+        self.assertIn('if(!reviewed)continue;',self.java)
         self.assertIn('p.getInt("media/"+id,0)&t.media.approved',(SRC/'SharedTheme.java').read_text())
         full=(SRC/'FullTheme.java').read_text()
         self.assertIn('source.renameTo(archive)',full)
@@ -100,6 +100,28 @@ class Media(unittest.TestCase):
         self.assertIn("FullTheme.original(this,id)",ui)
         self.assertIn("code==ORIGINAL",ui)
         self.assertNotIn("FullTheme.original",(SRC/"AppearanceProvider.java").read_text())
+
+    def test_collection(self):
+        def luminance(s):
+            rgb=[int(s[i:i+2],16)/255 for i in (1,3,5)]
+            return sum(w*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for v,w in zip(rgb,[.2126,.7152,.0722]))
+        for i,name in enumerate(["astra","lacquer","boreal"],1):
+            file=ROOT/"docs/collection"/(name+".zip")
+            self.assertEqual(file.read_bytes(),(FX/"docs/packs/collection"/file.name).read_bytes())
+            data=unpack(file.read_bytes())
+            self.assertEqual(data,pack.read_files(ROOT/"docs/examples"/name))
+            self.assertEqual(data,pack.read_files(FX/"docs/packs/examples"/name))
+            m=pack.validate(data)
+            self.assertLessEqual(len(data["sky.jpg"]),160*1024)
+            for role,j in zip(("base","surface","overlay"),range(3)):
+                html=data[m["media"][role]]
+                self.assertEqual(hashlib.sha256(html).hexdigest(),self.hashes[i*3+j])
+                for bad in (b"<script",b"url(",b"@import",b"http:",b"https:"):
+                    self.assertNotIn(bad,html.lower())
+            for fg,bg in [("ink","face"),("pressedInk","pressed")]:
+                a,b=sorted(luminance(m["keys"][k]) for k in (fg,bg))
+                self.assertGreaterEqual((b+.05)/(a+.05),4.5)
+            self.assertEqual(m["controls"][0]["default"],0)
 
     def test_invalid(self):
         for field,value in [('volume',101),('opacity',-1),('version',2),('mask',1),
