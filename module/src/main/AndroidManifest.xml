@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <queries><package android:name="com.fxliang.foxy"/></queries>
- <application android:label="北极狐" android:icon="@drawable/sky" android:allowBackup="false"  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+ <application android:label="北极狐" android:icon="@mipmap/fox" android:roundIcon="@mipmap/fox" android:allowBackup="false"  android:theme="@style/PolarTheme">
   <provider android:name="cn.fuxi.mpkg.AppearanceProvider" android:authorities="cn.fuxi.foxysky.appearance" android:exported="true" android:grantUriPermissions="false"/>
   <activity android:name="cn.fuxi.mpkg.PillActivity" android:exported="false"/>
   <activity android:name="cn.fuxi.mpkg.SettingsActivity" android:exported="true">

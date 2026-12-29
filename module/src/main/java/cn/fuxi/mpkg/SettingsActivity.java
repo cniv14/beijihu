@@ -23,15 +23,29 @@ public final class SettingsActivity extends Activity {
     private SharedPreferences prefs;
     private String version,exportId;
     private static final int IMPORT=52,EXPORT=53,ORIGINAL=54;
+    private boolean dark(){return (getResources().getConfiguration().uiMode&48)==32;}
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private void style(Button b,boolean primary){
+        android.graphics.drawable.GradientDrawable card=new android.graphics.drawable.GradientDrawable();
+        card.setCornerRadius(dp(18));
+        card.setColor(primary?0xff096963:dark()?0xff203339:0xffffffff);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x3039c9bc),card,null));
+        b.setTextColor(primary?0xffffffff:dark()?0xffcff8ef:0xff154745);
+        b.setElevation(dp(1));b.setStateListAnimator(null);
+        b.setPadding(dp(14),dp(12),dp(14),dp(12));b.setMinHeight(dp(50));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.bottomMargin=dp(9);b.setLayoutParams(lp);
+    }
     private void label(String text,int size){
         TextView t=new TextView(this);
         t.setText(text);t.setTextSize(size);
-        t.setPadding(0,size,0,size);
+        t.setPadding(0,dp(10),0,dp(12));if(size>=18)t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         box.addView(t);
     }
     private Button button(String text,Runnable action){
         Button b=new Button(this);
-        b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());box.addView(b);
+        style(b,text.equals("导入主题包"));b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());box.addView(b);
         return b;
     }
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
@@ -40,7 +54,7 @@ public final class SettingsActivity extends Activity {
         super.onCreate(state);
         if(state!=null)exportId=state.getString("export");
         prefs=SharedTheme.prefs(this);
-        scroll=new ScrollView(this);
+        scroll=new ScrollView(this);scroll.setBackgroundColor(dark()?0xff101d21:0xffeef5f6);
         scroll.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
@@ -62,7 +76,10 @@ public final class SettingsActivity extends Activity {
     private void home(){
         box.removeAllViews();
         String current=prefs.getString("active","");
-        label("主题",28);
+        ImageView fox=new ImageView(this);
+        fox.setImageResource(getApplicationInfo().icon);
+        box.addView(fox,dp(58),dp(58));
+        label("北极狐  /  主题",26);
         label("当前 · "+(current.isEmpty()?"宿主原样":prefs.getString(current,"自定义主题")),18);
         if(!compatible)label(version+" · 仅适配 "+VERSION,14);
         button("导入主题包",()->pick(IMPORT));
@@ -71,7 +88,10 @@ public final class SettingsActivity extends Activity {
         for(String caption:new String[]{"配置","编辑"}){
             Button b=new Button(this);b.setText(caption);
             b.setOnClickListener(v->{if(caption.equals("配置"))configure(current);else edit(current);});
-            actions.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+            style(b,false);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+            if(caption.equals("配置"))lp.rightMargin=dp(10);
+            actions.addView(b,lp);
         }
         label("已安装",20);
         button((current.isEmpty()?"✓  ":"")+"宿主原样",()->{
