@@ -77,7 +77,8 @@ public final class SettingsActivity extends Activity {
         box.removeAllViews();
         String current=prefs.getString("active","");
         ImageView fox=new ImageView(this);
-        fox.setImageResource(getApplicationInfo().icon);
+        fox.setImageResource(R.drawable.snow_fox);
+        fox.setScaleType(ImageView.ScaleType.FIT_CENTER);
         box.addView(fox,dp(58),dp(58));
         label("北极狐  /  主题",26);
         label("当前 · "+(current.isEmpty()?"宿主原样":prefs.getString(current,"自定义主题")),18);
