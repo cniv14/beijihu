@@ -10,6 +10,9 @@ window.PolarLive2D={
      counts[1]||counts[17]||frames<2||frames>256||n<3||n>20000||counts[16]<3||counts[16]>150000)throw Error('Unsupported Live2D profile');
   const uv=floats(78,2*n),keys=floats(77,frames),pos=floats(71,counts[10]),offset=ints(70,frames);
   const idx=new Uint16Array(bytes,off[79],counts[16]);
+  if(idx.length%3||idx.some(i=>i>=n)||offset.some(i=>i<0||i+2*n>pos.length)||
+     keys.some((v,i)=>!Number.isFinite(v)||(i>0&&v<=keys[i-1]))||
+     uv.some(v=>!Number.isFinite(v))||pos.some(v=>!Number.isFinite(v)))throw Error('Invalid mesh');
   const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,depth:false,antialias:false});
   if(!gl)throw Error('WebGL unavailable');
   const p=gl.createProgram();
@@ -20,7 +23,7 @@ window.PolarLive2D={
   }
   shader(gl.VERTEX_SHADER,'attribute vec2 v,uv;varying vec2 tex;void main(){tex=vec2(uv.x,1.-uv.y);gl_Position=vec4(v.x*.83,v.y*1.27,0.,1.);}');
   shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 tex;uniform sampler2D image;void main(){vec4 c=texture2D(image,tex);gl_FragColor=vec4(c.rgb*c.a,c.a);}');
-  gl.linkProgram(p);gl.useProgram(p);
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('Invalid program');gl.useProgram(p);
   function attr(name,data){
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
@@ -52,6 +55,10 @@ window.PolarLive2D={
 // Single-axis motion curves, not a Cubism motion3 parser.
 window.PolarLive2D.load=function(canvas,model,texture){
  if(!/^data:image\/png;base64,/.test(texture)||texture.length>4000000||model.length>6000000)throw Error('LOCAL_ONLY');
+ const head=atob(texture.slice(22,54));
+ if(head.length!==24||head.slice(0,8)!=='\x89PNG\r\n\x1a\n'||head.slice(12,16)!=='IHDR')throw Error('PNG required');
+ const header=new DataView(Uint8Array.from(head,c=>c.charCodeAt(0)).buffer);
+ for(const i of [16,20])if(!header.getUint32(i)||header.getUint32(i)>1024)throw Error('Texture too large');
  const mesh=this.open(canvas,model,texture),clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:0));
  let attempts=0,value=0,frame=0,paused=false,curve=null,start=0;
  function tick(t){
