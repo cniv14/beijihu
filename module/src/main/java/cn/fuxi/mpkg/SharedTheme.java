@@ -231,6 +231,31 @@ final class SharedTheme {
             read(tmp);check(tmp.renameTo(file(c,id)));
         }finally{tmp.delete();}
     }
+    private static final List<String> ZONES=Arrays.asList("polar_bar","polar_candidates","polar_grid","polar_popup");
+    static int region(JSONObject o){
+        JSONArray a=o.optJSONArray("choices");
+        if(!"enum".equals(o.optString("type"))||o.has("visibleIf")||a==null||a.length()!=4)return -1;
+        return ZONES.indexOf(o.optString("id"));
+    }
+    int regionDefaults(){
+        int flags=0;
+        for(int i=0;i<controls.length();i++){
+            JSONObject option=controls.optJSONObject(i);
+            int zone=region(option);
+            if(zone>=0)flags|=option.optInt("default")<<(zone*2);
+        }
+        return flags;
+    }
+    static boolean authorized(SharedPreferences p,String id,ThemeMedia media){
+        return media!=null&&media.panel()&&(p.getInt("media/"+id,0)&media.approved&1)!=0&&
+            p.getBoolean("panel/"+id,false)&&PolarPanel.fingerprint(media.bytes(0)).equals(p.getString("digest/"+id,""));
+    }
+    static boolean currentPanel(Context c,String id){
+        try{
+            SharedPreferences p=prefs(c);
+            return !id.isEmpty()&&p.getBoolean("panel/"+id,false)&&authorized(p,id,read(file(c,id)).media);
+        }catch(Exception ignored){return false;}
+    }
     static Bundle snapshot(Context c){
         Bundle out=new Bundle();
         try{
@@ -241,7 +266,7 @@ final class SharedTheme {
             out.putString("visual",t.doc.toString());out.putByteArray("image",t.image);
             if(t.media!=null){
                 int mask=p.getInt("media/"+id,0)&t.media.approved;
-                if(t.media.panel()&&(!p.getBoolean("panel/"+id,false)||!PolarPanel.fingerprint(t.media.bytes(0)).equals(p.getString("digest/"+id,""))))mask&=~1;
+                if(t.media.panel()&&!authorized(p,id,t.media))mask&=~1;
                 out.putInt("mask",mask);
                 for(int i=0;i<5;i++)if((mask&(1<<i))!=0)out.putByteArray(ThemeMedia.SLOTS[i],t.media.bytes(i));
                 // Never transfer unapproved or disabled files to the host.
@@ -250,6 +275,7 @@ final class SharedTheme {
                 if(mask==0)t.doc.remove("media");
                 out.putString("visual",t.doc.toString());
             }
+            out.putInt("regions",p.getInt("regions/"+id,t.regionDefaults())&255);
             out.putBoolean("feedback",p.getBoolean("feedback/"+id,false));
         }catch(Exception ignored){out.clear();}
         return out;

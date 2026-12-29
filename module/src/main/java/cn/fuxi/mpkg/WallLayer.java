@@ -32,6 +32,11 @@ final class WallLayer extends FrameLayout {
     final SharedPreferences prefs;
     final int slot;
     final PortableView art;
+    private Regions947 regions;
+    void regions(SharedTheme theme,int flags){
+        if(regions!=null)regions.close();
+        regions=Regions947.attach(this,theme,flags);
+    }
     private View pageLayer;
     private final Map<View,android.graphics.drawable.Drawable> savedFaces=new IdentityHashMap<>();
     private static final class EmptyFace extends android.graphics.drawable.ColorDrawable {
@@ -44,20 +49,36 @@ final class WallLayer extends FrameLayout {
         }
         savedFaces.clear();
     }
+    private boolean guarded,waitingForSafe;
+    private final Runnable renew=()->{
+        if(guarded&&isAttachedToWindow()&&isShown())PortableView.refresh(this);
+    };
     private final ViewTreeObserver.OnPreDrawListener guard=()->{
-        if(!safe(Polar.ime.get())){
+        if(!isShown()||!safe(Polar.ime.get())){
+            waitingForSafe=true;
             restoreFaces();
             if(pageLayer!=null)pageLayer.setVisibility(INVISIBLE);
+        }else if(waitingForSafe){
+            // Fetch fresh grants before re-enabling. Never revive a stale WebView.
+            waitingForSafe=false;
+            removeCallbacks(renew);post(renew);
         }
         return true;
     };
     void showPage(ThemeMedia media,int mask){
+        if(guarded){
+            guarded=false;waitingForSafe=false;removeCallbacks(renew);
+            ViewTreeObserver tree=getViewTreeObserver();
+            if(tree.isAlive())tree.removeOnPreDrawListener(guard);
+        }
         if(pageLayer!=null){
-            getViewTreeObserver().removeOnPreDrawListener(guard);
             removeView(pageLayer);pageLayer=null;restoreFaces();
         }
         if(media==null)return;
         if(slot==0&&media.panel()&&(mask&media.approved&1)!=0&&getParent() instanceof ViewGroup){
+            guarded=true;
+            getViewTreeObserver().addOnPreDrawListener(guard);
+            if(!isShown()||!safe(Polar.ime.get())){waitingForSafe=true;return;}
             pageLayer=new PolarPanel(getContext(),media,(ViewGroup)getParent(),(ready,keys)->{
                 restoreFaces();
                 if(!ready||!safe(Polar.ime.get())||pageLayer==null||pageLayer.getVisibility()!=VISIBLE)return;
@@ -67,7 +88,6 @@ final class WallLayer extends FrameLayout {
                     key.setBackground(new EmptyFace());
                 }
             });
-            getViewTreeObserver().addOnPreDrawListener(guard);
         }else pageLayer=media.layer(getContext(),slot,mask,media.opacity);
         if(pageLayer!=null)addView(pageLayer,-1,-1);
     }
@@ -131,6 +151,7 @@ final class WallLayer extends FrameLayout {
         refresh();
     }
     @Override protected void onDetachedFromWindow(){
+        regions(null,0);
         showPage(null,0);
         removeCallbacks(reload);
         prefs.unregisterOnSharedPreferenceChangeListener(listener);
@@ -292,7 +313,18 @@ final class WallLayer extends FrameLayout {
     @Override public void onVisibilityAggregated(boolean shown){
         super.onVisibilityAggregated(shown);visibility();
         if(shown&&group!=null)PortableView.refresh(this);
-        if(!shown&&art!=null)art.suspendMedia();
+        if(!shown&&art!=null){
+            art.suspendMedia();
+            if(slot==0)regions(null,0);
+            if(guarded){
+                restoreFaces();
+                View previous=pageLayer;
+                if(previous!=null){
+                    previous.setVisibility(INVISIBLE);
+                    post(()->{if(pageLayer==previous&&!isShown())showPage(null,0);});
+                }
+            }
+        }
     }
     void visibility(){
         if(!ready)return;

@@ -38,3 +38,16 @@ deck 修改底板，style 依次匹配 all、north（顶部 22%）、middle、so
 | pages、wheel 按键弹层、工具栏 | 原生映射 | 仅保存原包 |
 | 旧版独立动效事件 | 不映射 | 保留原权限，不转发给接管模板 |
 | 未知接口、未审核页面、其他宿主版本 | 不执行未知调用 | 不接管 |
+
+## 北极狐 947 原生分区
+
+[冰湖 ZIP](collection/glacier.zip) / [清单](examples/glacier/pack.json)。导入并选择，配置 → 原生分区，点按对应按钮切换色阶，保存并重新展开。扩展与接管均可用，无须开启网页。主题通过 controls 注册四项独立 enum，依次为宿主原样、调色板索引 4、6、8（从 0 起）。每项必须有四个选项，无 visibleIf。已注册项更新 default 并随通用 ZIP 导出，未注册项只存本机。伏羲保留参数但不绘制 947 宿主区域。原有药丸独立背景设置仍优先决定底图。
+
+| ID | 947 实测静态路径 | 能力 |
+|---|---|---|
+| polar_bar | dj0.I0 → up.n → io0，getShowingCandidateList 为假 | 工具栏轮廓、轻染 |
+| polar_candidates | 上述同一容器，布尔值为真 | 候选区域独立配色 |
+| polar_grid | dj0.u → e31，必须与挂载父对象相同 | 键区边框与轻染 |
+| polar_popup | dj0.y → fd1.k，fd1.m 创建的直接 FrameLayout 子项 | 长按弹层边框与轻染 |
+
+依据 0.0.1-947-g1e581047 APK 的 classes.dex。dj0.setToolbarTools 同样检查 io0 的上述布尔值，getter 只返回 R 布尔字段。未订阅 setCandidateState、setCandidates、setTools 或任何项目文本。样式只挂在本机 ViewOverlay，无可点击控件。切换敏感编辑器、失去可见性、类型不符或关闭主题时移除。悬浮候选、系统窗口和其他弹层没有稳定的同一挂载点，不接管。点击、长按、候选选择和系统入口只走宿主原动作，页面无法派发宿主消息。接管设置页仅替换首页指定外观入口，原 Activity 保留。

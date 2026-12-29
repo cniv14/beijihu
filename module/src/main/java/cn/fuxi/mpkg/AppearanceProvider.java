@@ -22,7 +22,7 @@ public final class AppearanceProvider extends ContentProvider {
                 Bundle b=Appearance.read(c).bundle();
                 SharedPreferences p=SharedTheme.prefs(c);
                 String id=p.getString("active","");
-                b.putBoolean("panel",!id.isEmpty()&&p.contains("digest/"+id)&&p.getBoolean("panel/"+id,false));
+                b.putBoolean("panel",SharedTheme.currentPanel(c,id));
                 return b;
             }
         }catch(PackageManager.NameNotFoundException ignored){}

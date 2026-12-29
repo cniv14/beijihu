@@ -1,0 +1,107 @@
+{
+  "api": 2,
+  "id": "glacier",
+  "version": 1,
+  "controls": [
+    {
+      "id": "polar_bar",
+      "label": "北极狐 · 工具栏",
+      "type": "enum",
+      "choices": [
+        "宿主原样",
+        "主色",
+        "辅色",
+        "点缀色"
+      ],
+      "default": 1
+    },
+    {
+      "id": "polar_candidates",
+      "label": "北极狐 · 候选栏",
+      "type": "enum",
+      "choices": [
+        "宿主原样",
+        "主色",
+        "辅色",
+        "点缀色"
+      ],
+      "default": 2
+    },
+    {
+      "id": "polar_grid",
+      "label": "北极狐 · 键盘外框",
+      "type": "enum",
+      "choices": [
+        "宿主原样",
+        "主色",
+        "辅色",
+        "点缀色"
+      ],
+      "default": 1
+    },
+    {
+      "id": "polar_popup",
+      "label": "北极狐 · 长按弹层",
+      "type": "enum",
+      "choices": [
+        "宿主原样",
+        "主色",
+        "辅色",
+        "点缀色"
+      ],
+      "default": 3
+    }
+  ],
+  "defaultTheme": "冰湖",
+  "themes": [
+    {
+      "name": "冰湖",
+      "day": [
+        "#E9F6FC",
+        "#F4FDFF",
+        "#203342",
+        "#466774",
+        "#188497",
+        "#E5F5FF",
+        "#4687DC",
+        "#D6EFFF",
+        "#7665BD"
+      ],
+      "night": [
+        "#132231",
+        "#1A2B44",
+        "#DEF7FF",
+        "#BEDADA",
+        "#4DC4BC",
+        "#284250",
+        "#87BAFF",
+        "#203958",
+        "#CDB6FF"
+      ]
+    },
+    {
+      "name": "杏茶",
+      "day": [
+        "#F3DBC3",
+        "#FFFAEE",
+        "#412B20",
+        "#865E46",
+        "#AC512F",
+        "#FFEBBD",
+        "#C67B48",
+        "#FFD3AE",
+        "#FBBE83"
+      ]
+    }
+  ],
+  "keys": {
+    "face": "#FFFAEE",
+    "pressed": "#A3DCC9",
+    "ink": "#28372C",
+    "radius": 12
+  },
+  "media": {
+    "version": 1,
+    "base": "panel2.html"
+  }
+}

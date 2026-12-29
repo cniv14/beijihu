@@ -51,10 +51,12 @@ final class PortableView extends View {
             }catch(Exception ignored){theme=null;}
             SharedTheme next=theme;Bitmap pixels=image;
             int flags=b==null?0:b.getInt("mask",0);
+            int regions=b==null?0:b.getInt("regions",0);
             boolean allow=b!=null&&b.getBoolean("feedback",false);
             handler.post(()->{
                 if(!token.equals(base.request)||!layer.isAttachedToWindow())return;
                 base.bind(next,pixels,allow);
+                layer.regions(next,regions);
                 PortableView keys=layer.group[1].art;
                 keys.bind(next,null,allow);
                 int bits=next==null||next.media==null?0:flags&next.media.approved;

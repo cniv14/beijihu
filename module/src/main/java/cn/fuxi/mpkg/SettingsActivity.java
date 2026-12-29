@@ -81,9 +81,9 @@ public final class SettingsActivity extends Activity {
         box.addView(fox,dp(58),dp(58));
         label("北极狐  /  主题",26);
         label("当前 · "+(current.isEmpty()?"宿主原样":prefs.getString(current,"自定义主题")),18);
-        if(!current.isEmpty()&&prefs.contains("digest/"+current)&&prefs.getBoolean("panel/"+current,false)){
+        if(SharedTheme.currentPanel(this,current)){
             label("H5 外观接管 · 敏感输入恢复原生",14);
-            button("恢复原生界面",()->{prefs.edit().remove("panel/"+current).apply();changed();});
+            button("恢复原生界面",()->{prefs.edit().remove("panel/"+current).remove("digest/"+current).putInt("media/"+current,prefs.getInt("media/"+current,0)&~1).apply();changed();});
         }else label("扩展原生界面",14);
         if(!compatible)label(version+" · 仅适配 "+VERSION,14);
         button("导入主题包",()->pick(IMPORT));
@@ -202,7 +202,7 @@ public final class SettingsActivity extends Activity {
                             File original=FullTheme.original(this,id);
                             if(original.exists()&&!original.delete())throw new IOException();
                             if(!SharedTheme.file(this,id).delete())throw new IOException();
-                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id).remove("panel/"+id).remove("digest/"+id);
+                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id).remove("panel/"+id).remove("digest/"+id).remove("regions/"+id);
                             if(id.equals(prefs.getString("active","")))e.remove("active");
                             e.apply();changed();
                         }catch(Exception err){toast("删除失败");}
@@ -261,6 +261,35 @@ public final class SettingsActivity extends Activity {
                 RadioButton b=new RadioButton(this);b.setText(p.getString("name"));b.setId(View.generateViewId());
                 colors.addView(b);b.setChecked(p==selected);
             }
+            TextView regions=new TextView(this);
+            regions.setText("原生分区 · 947\n点按切换轮廓与轻染色，跟随当前主题配色。主题已声明的分区会随通用包导出，其余仅本机生效。");
+            regions.setPadding(0,dp(14),0,dp(10));fields.addView(regions);
+            int[] modes={prefs.getInt("regions/"+id,theme.regionDefaults())&255};
+            String[] names={"工具栏","候选栏","键盘外框","长按弹层"};
+            String[] choices={"宿主原样","主色","辅色","点缀色"};
+            Runnable[] redraw=new Runnable[4];
+            for(int i=0;i<4;i++){
+                int index=i,shift=i*2;
+                Button item=new Button(this);style(item,false);fields.addView(item);
+                redraw[i]=()->{
+                    int choice=(modes[0]>>shift)&3;
+                    item.setText(names[index]+"  ·  "+choices[choice]);
+                    if(choice==0){style(item,false);return;}
+                    JSONObject pal=theme.palettes.optJSONObject(colors.indexOfChild(colors.findViewById(colors.getCheckedRadioButtonId())));
+                    if(pal==null)return;
+                    JSONArray arr=dark()?pal.optJSONArray("night"):null;
+                    if(arr==null)arr=pal.optJSONArray("day");
+                    int tone=android.graphics.Color.parseColor(arr.optString(choice*2+2));
+                    item.setBackground(Regions947.style(getResources().getDisplayMetrics().density,tone));
+                };
+                item.setOnClickListener(v->{
+                    int choice=((modes[0]>>shift)+1)&3;
+                    modes[0]=(modes[0]&~(3<<shift))|(choice<<shift);
+                    redraw[index].run();
+                });
+                redraw[i].run();
+            }
+            colors.setOnCheckedChangeListener((group,checked)->{for(Runnable r:redraw)r.run();});
             Switch feedback=new Switch(this);feedback.setText("本机触键反馈 · 仅原生绘制");
             feedback.setChecked(prefs.getBoolean("feedback/"+id,false));fields.addView(feedback);
             Map<String,Switch> gates=new HashMap<>();
@@ -280,7 +309,7 @@ public final class SettingsActivity extends Activity {
                     toggle.setEnabled(supported);
                     toggle.setChecked(supported&&(prefs.getInt("media/"+id,0)&bit)!=0);
                     if(panel){
-                        toggle.setChecked(supported&&prefs.getBoolean("panel/"+id,false)&&PolarPanel.fingerprint(media.bytes(0)).equals(prefs.getString("digest/"+id,""))&&toggle.isChecked());
+                        toggle.setChecked(SharedTheme.authorized(prefs,id,media));
                         boolean[] confirmed={false};
                         toggle.setOnCheckedChangeListener((v,on)->{
                             if(!on||confirmed[0])return;
@@ -298,6 +327,11 @@ public final class SettingsActivity extends Activity {
             }
             for(int j=0;j<theme.controls.length();j++){
                 JSONObject o=theme.controls.getJSONObject(j);
+                int zone=SharedTheme.region(o);
+                if(zone>=0){
+                    capture.add(()->set(o,(modes[0]>>(2*zone))&3));
+                    continue;
+                }
                 String kind=o.getString("type"),name=o.getString("label"),key=o.getString("id");
                 int value=o.getInt("default");
                 LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);fields.addView(row);
@@ -336,7 +370,7 @@ public final class SettingsActivity extends Activity {
                         RadioButton picked=colors.findViewById(colors.getCheckedRadioButtonId());
                         theme.doc.put("defaultTheme",picked.getText().toString());
                         capture.forEach(Runnable::run);theme.save(this,id);
-                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).putBoolean("panel/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0).putString("digest/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0?PolarPanel.fingerprint(theme.media.bytes(0)):"").putInt("media/"+id,flags[0]).apply();changed();
+                        prefs.edit().putInt("regions/"+id,modes[0]).putBoolean("feedback/"+id,feedback.isChecked()).putBoolean("panel/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0).putString("digest/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0?PolarPanel.fingerprint(theme.media.bytes(0)):"").putInt("media/"+id,flags[0]).apply();changed();
                     }catch(Exception e){toast("未能保存，原主题已保留");}
                 }).setNegativeButton("取消",null).show();
         }catch(Exception e){toast("无法读取主题配置");}
