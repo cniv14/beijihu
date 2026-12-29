@@ -17,8 +17,14 @@ public final class AppearanceProvider extends ContentProvider {
         if(names==null||names.length!=1||!Appearance.HOST.equals(names[0]))throw new SecurityException();
         try{
             PackageInfo info=pm.getPackageInfo(Appearance.HOST,0);
-            if(info.applicationInfo.uid==uid&&Appearance.VERSION.equals(info.versionName))
-                return "visual".equals(method)?SharedTheme.snapshot(c):Appearance.read(c).bundle();
+            if(info.applicationInfo.uid==uid&&Appearance.VERSION.equals(info.versionName)){
+                if("visual".equals(method))return SharedTheme.snapshot(c);
+                Bundle b=Appearance.read(c).bundle();
+                SharedPreferences p=SharedTheme.prefs(c);
+                String id=p.getString("active","");
+                b.putBoolean("panel",!id.isEmpty()&&p.getBoolean("panel/"+id,false));
+                return b;
+            }
         }catch(PackageManager.NameNotFoundException ignored){}
         throw new SecurityException();
     }

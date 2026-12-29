@@ -241,6 +241,7 @@ final class SharedTheme {
             out.putString("visual",t.doc.toString());out.putByteArray("image",t.image);
             if(t.media!=null){
                 int mask=p.getInt("media/"+id,0)&t.media.approved;
+                if(t.media.panel()&&!p.getBoolean("panel/"+id,false))mask&=~1;
                 out.putInt("mask",mask);
                 for(int i=0;i<5;i++)if((mask&(1<<i))!=0)out.putByteArray(ThemeMedia.SLOTS[i],t.media.bytes(i));
                 // Never transfer unapproved or disabled files to the host.

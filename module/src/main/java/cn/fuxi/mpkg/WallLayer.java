@@ -33,10 +33,42 @@ final class WallLayer extends FrameLayout {
     final int slot;
     final PortableView art;
     private View pageLayer;
+    private final Map<View,android.graphics.drawable.Drawable> savedFaces=new IdentityHashMap<>();
+    private static final class EmptyFace extends android.graphics.drawable.ColorDrawable {
+        EmptyFace(){super(0);}
+    }
+    private void restoreFaces(){
+        for(Map.Entry<View,android.graphics.drawable.Drawable> e:savedFaces.entrySet()){
+            View key=e.getKey();
+            if(key.getBackground() instanceof EmptyFace)key.setBackground(e.getValue());
+        }
+        savedFaces.clear();
+    }
+    private final ViewTreeObserver.OnPreDrawListener guard=()->{
+        if(!safe(Polar.ime.get())){
+            restoreFaces();
+            if(pageLayer!=null)pageLayer.setVisibility(INVISIBLE);
+        }
+        return true;
+    };
     void showPage(ThemeMedia media,int mask){
-        if(pageLayer!=null){removeView(pageLayer);pageLayer=null;}
+        if(pageLayer!=null){
+            getViewTreeObserver().removeOnPreDrawListener(guard);
+            removeView(pageLayer);pageLayer=null;restoreFaces();
+        }
         if(media==null)return;
-        pageLayer=media.layer(getContext(),slot,mask,media.opacity);
+        if(slot==0&&media.panel()&&(mask&media.approved&1)!=0&&getParent() instanceof ViewGroup){
+            pageLayer=new PolarPanel(getContext(),media,(ViewGroup)getParent(),(ready,keys)->{
+                restoreFaces();
+                if(!ready||!safe(Polar.ime.get())||pageLayer==null||pageLayer.getVisibility()!=VISIBLE)return;
+                for(View key:keys){
+                    if(!key.getClass().getName().equals("n01"))continue;
+                    savedFaces.put(key,key.getBackground());
+                    key.setBackground(new EmptyFace());
+                }
+            });
+            getViewTreeObserver().addOnPreDrawListener(guard);
+        }else pageLayer=media.layer(getContext(),slot,mask,media.opacity);
         if(pageLayer!=null)addView(pageLayer,-1,-1);
     }
     LocalSounds sounds;

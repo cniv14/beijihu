@@ -48,3 +48,30 @@ window.PolarLive2D={
   }}
  }
 };
+
+// Single-axis motion curves, not a Cubism motion3 parser.
+window.PolarLive2D.load=function(canvas,model,texture){
+ if(!/^data:image\/png;base64,/.test(texture)||texture.length>4000000||model.length>6000000)throw Error('LOCAL_ONLY');
+ const mesh=this.open(canvas,model,texture),clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:0));
+ let attempts=0,value=0,frame=0,paused=false,curve=null,start=0;
+ function tick(t){
+  if(paused)return;
+  if(curve){
+   const u=clamp((t-start)/curve.ms,0,1);
+   value=curve.from+(curve.to-curve.from)*u;
+   if(u===1)curve=null;
+  }
+  if((!mesh.update(value)&&attempts++<180)||curve)frame=requestAnimationFrame(tick);
+ }
+ function redraw(){cancelAnimationFrame(frame);if(!paused)frame=requestAnimationFrame(tick)}
+ redraw();
+ return Object.freeze({
+  setParameter(v){curve=null;value=clamp(v,-1,1);redraw()},
+  setExpression(v){this.setParameter(v)},
+  playMotion(v,ms){curve={from:value,to:clamp(v,-1,1),ms:clamp(ms,16,5000)};start=performance.now();redraw()},
+  transform(x,y,s){canvas.style.transform='translate('+clamp(x,-100,100)+'%,'+clamp(y,-100,100)+'%) scale('+clamp(s,.1,4)+')'},
+  resize(w,h){canvas.width=clamp(w,1,1024);canvas.height=clamp(h,1,1024);const gl=canvas.getContext('webgl');gl.viewport(0,0,canvas.width,canvas.height);redraw()},
+  hide(){canvas.hidden=true;this.pause()},show(){canvas.hidden=false;this.resume()},
+  pause(){paused=true;cancelAnimationFrame(frame)},resume(){paused=false;redraw()}
+ });
+};

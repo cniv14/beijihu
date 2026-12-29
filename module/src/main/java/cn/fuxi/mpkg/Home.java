@@ -22,7 +22,16 @@ final class Home {
   XposedBridge.hookMethod(method(pref,"s",View.class),new XC_MethodHook(){
     protected void beforeHookedMethod(MethodHookParam m)throws Throwable{
      Integer which=rows.get(m.thisObject);if(which==null)return;
-     m.setResult(null);Context c=(Context)context.get(m.thisObject);
+     Context c=(Context)context.get(m.thisObject);
+     if(which==1){
+      try{
+       c.startActivity(new Intent().setClassName(SkyHook.MODULE,"cn.fuxi.mpkg.SettingsActivity")
+           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+       m.setResult(null);
+      }catch(RuntimeException ignored){} // Keep the original action when unavailable.
+      return;
+     }
+     m.setResult(null);
      WallMenu.open(c);
     }
   });
@@ -38,5 +47,27 @@ final class Home {
      }
     }
   });
+  // 947 SettingsHomeFragment.Y creates exactly one preference with these two resources.
+  try{
+   Field children=field(screen.getSuperclass(),"U");
+   XposedBridge.hookMethod(method(home,"Y",screen,int.class,int.class,int.class,int.class),new XC_MethodHook(){
+    protected void afterHookedMethod(MethodHookParam m){
+     try{
+      if(!Integer.valueOf(2131821480).equals(m.args[1])||!Integer.valueOf(2131821481).equals(m.args[2]))return;
+      Context c=(Context)context.get(m.args[0]);
+      if(!Appearance.VERSION.equals(c.getPackageManager().getPackageInfo(Appearance.HOST,0).versionName))return;
+      android.os.Bundle state=c.getContentResolver().call(Appearance.URI,"appearance",null,null);
+      if(state==null||!state.getBoolean("panel"))return;
+      for(Object row:(List<?>)children.get(m.args[0])){
+       if(!c.getString(2131821480).equals(title.get(row))||!c.getString(2131821481).equals(summary.get(row)))continue;
+       rows.put(row,1);
+       title.set(row,"北极狐 · H5 外观");
+       summary.set(row,"主题配置与原生界面恢复");
+       break;
+      }
+     }catch(Exception ignored){}
+    }
+   });
+  }catch(Exception ignored){}
  }
 }

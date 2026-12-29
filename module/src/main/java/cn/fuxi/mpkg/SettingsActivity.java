@@ -81,6 +81,10 @@ public final class SettingsActivity extends Activity {
         box.addView(fox,dp(58),dp(58));
         label("北极狐  /  主题",26);
         label("当前 · "+(current.isEmpty()?"宿主原样":prefs.getString(current,"自定义主题")),18);
+        if(!current.isEmpty()&&prefs.getBoolean("panel/"+current,false)){
+            label("H5 外观接管 · 敏感输入恢复原生",14);
+            button("恢复原生界面",()->{prefs.edit().remove("panel/"+current).apply();changed();});
+        }else label("扩展原生界面",14);
         if(!compatible)label(version+" · 仅适配 "+VERSION,14);
         button("导入主题包",()->pick(IMPORT));
         LinearLayout actions=new LinearLayout(this);
@@ -161,6 +165,7 @@ public final class SettingsActivity extends Activity {
             TextView note=new TextView(this);
             note.setText("虚拟预览 · "+t.palette().getString("name")+"\n轻点试用。实键反馈默认关闭。");body.addView(note);
             if(FullTheme.original(this,id).isFile())note.append("\n已提取通用外观，专用布局、视频和脚本等不执行。管理中可取回原包。");
+            if(t.media!=null&&t.media.panel())note.append("\n识别到 H5 接管模板 · 选择后到配置中预览确认");
             if(t.media!=null)note.append("\n通用媒体 · 请在配置中逐项启用，预览静音。"+
                 (t.media.approved!=t.media.available?"未审核页面仅随包保存。":""));
             new AlertDialog.Builder(this).setTitle(t.name).setView(body)
@@ -197,7 +202,7 @@ public final class SettingsActivity extends Activity {
                             File original=FullTheme.original(this,id);
                             if(original.exists()&&!original.delete())throw new IOException();
                             if(!SharedTheme.file(this,id).delete())throw new IOException();
-                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id);
+                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id).remove("panel/"+id);
                             if(id.equals(prefs.getString("active","")))e.remove("active");
                             e.apply();changed();
                         }catch(Exception err){toast("删除失败");}
@@ -263,16 +268,28 @@ public final class SettingsActivity extends Activity {
             int[] flags={0};
             if(theme.media!=null){
                 ThemeMedia media=theme.media;
-                TextView note=new TextView(this);note.setText("通用媒体 · 开关仅本机有效。审核页面仅显示离线 CSS 动画，不接收输入。");
+                TextView note=new TextView(this);note.setText("通用媒体 · 开关仅本机有效。审核页面仅绘制离线外观，不接收输入。");
                 fields.addView(note);
                 for(int i=0;i<5;i++){
                     int bit=1<<i;
                     if((media.available&bit)==0)continue;
                     boolean supported=(media.approved&bit)!=0;
                     Switch toggle=new Switch(this);
-                    toggle.setText(ThemeMedia.LABELS[i]+(supported?"":" · 未审核，仅保留导出"));
+                    boolean panel=i==0&&media.panel();
+                    toggle.setText((panel?"H5 外观接管 · 关闭即扩展原生":ThemeMedia.LABELS[i])+(supported?"":" · 未审核，仅保留导出"));
                     toggle.setEnabled(supported);
                     toggle.setChecked(supported&&(prefs.getInt("media/"+id,0)&bit)!=0);
+                    if(panel){
+                        toggle.setChecked(supported&&prefs.getBoolean("panel/"+id,false)&&toggle.isChecked());
+                        boolean[] confirmed={false};
+                        toggle.setOnCheckedChangeListener((v,on)->{
+                            if(!on||confirmed[0])return;
+                            toggle.setChecked(false);
+                            PolarPanel.confirm(this,media,()->{
+                                confirmed[0]=true;toggle.setChecked(true);confirmed[0]=false;
+                            });
+                        });
+                    }
                     fields.addView(toggle);
                     capture.add(()->{if(toggle.isChecked())flags[0]|=bit;});
                 }
@@ -319,7 +336,7 @@ public final class SettingsActivity extends Activity {
                         RadioButton picked=colors.findViewById(colors.getCheckedRadioButtonId());
                         theme.doc.put("defaultTheme",picked.getText().toString());
                         capture.forEach(Runnable::run);theme.save(this,id);
-                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).putInt("media/"+id,flags[0]).apply();changed();
+                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).putBoolean("panel/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0).putInt("media/"+id,flags[0]).apply();changed();
                     }catch(Exception e){toast("未能保存，原主题已保留");}
                 }).setNegativeButton("取消",null).show();
         }catch(Exception e){toast("无法读取主题配置");}
