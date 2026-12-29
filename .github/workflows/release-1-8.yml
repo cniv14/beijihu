@@ -1,0 +1,60 @@
+name: Publish verified Beijihu 1.8
+on:
+  push:
+    branches: [dev/visual-layers]
+    paths: [.github/workflows/release-1-8.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'cniv14/beijihu' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Verify pinned signed bytes and publish only a new pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: cniv14/beijihu
+          REV: 64923595b60c772472bbc97d96836124b09a6756
+          CERT: d480927b4ed8c7078a5110dae977552769a41e68a4c2f325fd8376b00dc271c0
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          test "$(gh api repos/$GH_REPO/git/ref/tags/v1.8 --jq .object.sha)" = "$REV"
+          apk=Beijihu-1.8-release.apk
+          gh api repos/$GH_REPO/git/blobs/06eb3de1f089387075abb5f58bc3893fc34aaeae --jq .content | base64 -d > "$apk"
+          for z in glacier.zip irisdeck.zip; do
+            gh api "repos/$GH_REPO/contents/docs/collection/$z?ref=$REV" --jq .content | base64 -d > "$z"
+          done
+          cat > SHA256SUMS <<'SUMS'
+          0571920790ef60059703472a0bfd1b9c32cd62d53002ca85245575a94b5222b6  Beijihu-1.8-release.apk
+          911764af8b67f10317a46abdf12b3951cffcf94249aca35785922d63a0b531b3  glacier.zip
+          58927d2cdfa7cc410c305f596b4d34c3913b9e63c702a685ae494099a43e9bbe  irisdeck.zip
+          SUMS
+          sha256sum -c SHA256SUMS
+          tools="$ANDROID_HOME/build-tools/36.1.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.1.0'
+          fi
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt
+          test "$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' cert.txt)" = "$CERT"
+          test "$(grep -Ec '^Verified using v[23] scheme .*: true$' cert.txt)" = 2
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > info
+          grep -F "package: name='cn.fuxi.foxysky' versionCode='9' versionName='1.8' " info
+          cat > notes <<'NOTES'
+          北极狐 1.8 测试版 · cn.fuxi.foxysky（9）
+
+          - 支持通用主题包和离线 H5 键区接管。输入、选词和无障碍仍由宿主处理。
+          - 新增工具栏、候选栏、键盘外框、长按弹层分区样式，设置页支持浅深色，更新像素白狐图标。
+          - 仅适配小狐狸 0.0.1-947-g1e581047。请在 LSPosed 中仅勾选小狐狸，重启宿主进程。
+          - 可直接导入附件 glacier.zip 或 irisdeck.zip。选择主题 → 配置 → H5 外观接管 → 预览确认 → 保存。首页可恢复原生。
+          - 与 1.7 同签名。未进行 Android 真机验证，请先保留原配置。
+
+          签名证书 SHA-256 为 d480927b4ed8c7078a5110dae977552769a41e68a4c2f325fd8376b00dc271c0。下载后可对照 SHA256SUMS 校验。
+          NOTES
+          gh release create v1.8 --verify-tag --prerelease --title '北极狐 1.8 · H5 主题与原生分区' --notes-file notes "$apk" SHA256SUMS glacier.zip irisdeck.zip
+          gh release download v1.8 --dir checked
+          cmp SHA256SUMS checked/SHA256SUMS
+          cd checked
+          sha256sum -c SHA256SUMS
