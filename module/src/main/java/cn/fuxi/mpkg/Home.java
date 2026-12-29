@@ -59,7 +59,7 @@ final class Home {
       android.os.Bundle state=c.getContentResolver().call(Appearance.URI,"appearance",null,null);
       if(state==null||!state.getBoolean("panel"))return;
       for(Object row:(List<?>)children.get(m.args[0])){
-       if(!c.getString(2131821480).equals(title.get(row))||!c.getString(2131821481).equals(summary.get(row)))continue;
+       if(!c.getString((Integer)m.args[1]).equals(title.get(row))||!c.getString((Integer)m.args[2]).equals(summary.get(row)))continue;
        rows.put(row,1);
        title.set(row,"北极狐 · H5 外观");
        summary.set(row,"主题配置与原生界面恢复");

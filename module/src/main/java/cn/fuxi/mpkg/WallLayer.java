@@ -206,7 +206,7 @@ final class WallLayer extends FrameLayout {
     }
     void fail(Throwable e){
         SkyHook.warn(e);release();
-        if(preview)Toast.makeText(getContext(),"无法加载预览，请检查 WebView 和界面包",1).show();
+        if(preview)Toast.makeText(getContext(),"无法加载预览，请检查 WebView 和界面包",Toast.LENGTH_LONG).show();
         else if(id.equals(Slots.active(prefs,slot)))Slots.clear(prefs,slot);
     }
     @SuppressWarnings("deprecation")

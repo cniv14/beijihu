@@ -81,14 +81,14 @@ final class WallMenu {
             });
         }catch(Exception e){
             target.delete();
-            a.runOnUiThread(()->Toast.makeText(a,"导入失败 · "+e.getMessage(),1).show());
+            a.runOnUiThread(()->Toast.makeText(a,"导入失败 · "+e.getMessage(),Toast.LENGTH_LONG).show());
         }
     }
     static void open(Context c){open(c,-1);}
     static void open(Context c,int slot){
         while(!(c instanceof Activity)&&c instanceof ContextWrapper)c=((ContextWrapper)c).getBaseContext();
         if(!(c instanceof Activity))return;
-        if(!WallLayer.compatible(c)){Toast.makeText(c,"仅支持 "+SettingsActivity.VERSION,1).show();return;}
+        if(!WallLayer.compatible(c)){Toast.makeText(c,"仅支持 "+SettingsActivity.VERSION,Toast.LENGTH_LONG).show();return;}
         Activity a=(Activity)c;
         SharedPreferences p=Home.prefs(a);
 
@@ -116,11 +116,11 @@ final class WallMenu {
         new AlertDialog.Builder(a).setTitle(slot<0?"北极狐 · 动效包":"北极狐 · "+Slots.LABELS[slot]).setItems(rows.toArray(new String[0]),(d,i)->{
             if(i==0){
                 try{a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),REQUEST);}
-                catch(Exception e){Toast.makeText(a,"无法启动文件选择器",1).show();}
+                catch(Exception e){Toast.makeText(a,"无法启动文件选择器",Toast.LENGTH_LONG).show();}
             }else if(i==1)Slots.clear(p,slot);
             else if(slot<0&&i==offset-1){
                 try{a.startActivity(new Intent().setClassName(SkyHook.MODULE,"cn.fuxi.mpkg.SettingsActivity"));}
-                catch(RuntimeException e){Toast.makeText(a,"请从桌面打开北极狐",1).show();}
+                catch(RuntimeException e){Toast.makeText(a,"请从桌面打开北极狐",Toast.LENGTH_LONG).show();}
             }
             else if(i<offset)open(a,i-2);
             else preview(a,ids.get(i-offset));
@@ -145,7 +145,7 @@ final class WallMenu {
         SharedPreferences p=Home.prefs(a);
         JSONObject meta=WallSettings.meta(p,id);
         int slot=Slots.index(meta);
-        if(slot<0){Toast.makeText(a,"不支持的图层",1).show();return;}
+        if(slot<0){Toast.makeText(a,"不支持的图层",Toast.LENGTH_LONG).show();return;}
         String key="touch_"+id;
         int pad=(int)(16*a.getResources().getDisplayMetrics().density);
         LinearLayout box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(pad,pad,pad,pad);
@@ -178,7 +178,7 @@ final class WallMenu {
                     .putBoolean("audio_"+id,gain!=null&&audio.isChecked())
                     .putInt("volume_"+id,gain==null?0:gain.getProgress()).putInt("alpha_"+id,opacity.getProgress())
                     .putString(Slots.key(slot),id).apply();
-                Toast.makeText(a,"已应用",0).show();
+                Toast.makeText(a,"已应用",Toast.LENGTH_SHORT).show();
             }).setNegativeButton("返回",(d,i)->open(a));
         b.setNeutralButton("删除",(d,i)->new AlertDialog.Builder(a).setTitle("删除动效包？")
             .setPositiveButton("删除",(x,y)->{
