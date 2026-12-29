@@ -1,37 +1,46 @@
 package cn.fuxi.mpkg;
 
-import android.app.Activity;
+import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
 
 public final class SettingsActivity extends Activity {
     static final String HOST="com.fxliang.foxy", VERSION="0.0.1-947-g1e581047";
     static final String OPEN="cn.fuxi.foxysky.OPEN";
+    private static final ExecutorService IO=Executors.newSingleThreadExecutor();
     private LinearLayout box;
-    private boolean compatible;
-
+    private ScrollView scroll;
+    private boolean compatible,busy;
+    private SharedPreferences prefs;
+    private String version,exportId;
+    private static final int IMPORT=52,EXPORT=53;
     private void label(String text,int size){
         TextView t=new TextView(this);
         t.setText(text);t.setTextSize(size);
         t.setPadding(0,size,0,size);
         box.addView(t);
     }
-    private void action(String text,String slot){
+    private Button button(String text,Runnable action){
         Button b=new Button(this);
-        b.setText(text);b.setEnabled(compatible);
-        b.setOnClickListener(v->{
-            try{
-                Intent i=new Intent(Intent.ACTION_MAIN).setClassName(HOST,HOST+".ui.MainActivity");
-                startActivity(i.putExtra(OPEN,slot));
-            }catch(RuntimeException e){Toast.makeText(this,"请从小狐狸设置 → 北极狐进入",1).show();}
-        });
-        box.addView(b);
+        b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());box.addView(b);
+        return b;
     }
+    private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+    private void changed(){toast("已保存，重新展开键盘生效。如未刷新，请重启小狐狸。");home();}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        ScrollView scroll=new ScrollView(this);
+        if(state!=null)exportId=state.getString("export");
+        prefs=SharedTheme.prefs(this);
+        scroll=new ScrollView(this);
         scroll.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
@@ -42,25 +51,177 @@ public final class SettingsActivity extends Activity {
         int p=(int)(22*getResources().getDisplayMetrics().density);
         box.setPadding(p,p,p,p);
         scroll.addView(box);setContentView(scroll);
-        label("北极狐",28);
-        String version;
         try{version=getPackageManager().getPackageInfo(HOST,0).versionName;}
         catch(PackageManager.NameNotFoundException e){version="未检测到小狐狸";}
         compatible=VERSION.equals(version);
-        label((compatible?"版本匹配 · ":"暂不适配 · ")+version,16);
-        label("适配 "+VERSION+"。在 LSPosed 确认启用并仅勾选小狐狸，首次启用后重启小狐狸。",14);
-        label("键盘图层",21);
-        action("全部动效包 · 导入与管理","all");
-        action("基层 · 键盘背景","background");
-        action("键面 · 按键形变与音效","surface");
-        action("上层 · 透明前景","overlay");
-        label("打开小狐狸内的本地管理页。每层可单独替换或停用；选包后可调透明度、音量和反馈权限。未自动打开时，请从小狐狸设置 → 北极狐进入。",15);
-        label("长按菜单",20);
-        Button pill=new Button(this);
-        pill.setText("药丸背景 · 跟随工具栏或独立设置");
-        pill.setOnClickListener(v->startActivity(new Intent(this,PillActivity.class)));
-        box.addView(pill);
-        label("隐私与反馈",20);
-        label("仅导入可信离线包。节奏和坐标可能暴露输入。新包默认关闭实键反馈和音效；停用全部图层可恢复原外观。",15);
+        home();
+    }
+    @Override protected void onSaveInstanceState(Bundle out){
+        out.putString("export",exportId);super.onSaveInstanceState(out);
+    }
+    private void home(){
+        box.removeAllViews();
+        String current=prefs.getString("active","");
+        label("主题",28);
+        label("当前 · "+(current.isEmpty()?"宿主原样":prefs.getString(current,"自定义主题")),18);
+        if(!compatible)label(version+" · 仅适配 "+VERSION,14);
+        button("导入主题包",()->pick(IMPORT));
+        LinearLayout actions=new LinearLayout(this);
+        box.addView(actions);
+        for(String caption:new String[]{"配置","编辑"}){
+            Button b=new Button(this);b.setText(caption);
+            b.setOnClickListener(v->{if(caption.equals("配置"))configure(current);else edit(current);});
+            actions.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        label("已安装",20);
+        button((current.isEmpty()?"✓  ":"")+"宿主原样",()->{
+            prefs.edit().remove("active").apply();changed();
+        });
+        File[] files=SharedTheme.root(this).listFiles((d,n)->n.matches("[0-9a-f-]{36}\\.zip"));
+        if(files==null||files.length==0)label("还没有通用主题。可导入伏羲导出的通用主题 ZIP。",15);
+        else{
+            Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
+            for(File f:files){
+                String id=f.getName().substring(0,36);
+                button((current.equals(id)?"✓  ":"")+prefs.getString(id,"本地主题")+"  ·  "+id.substring(0,4),()->inspect(id));
+            }
+        }
+        label("宿主原样只关闭通用主题。独立动效和药丸设置保留，可在「编辑」中调整。",14);
+    }
+    private void pick(int request){
+        if(busy)return;
+        Intent i=new Intent(request==IMPORT?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType(request==IMPORT?"*/*":"application/zip");
+        if(request==EXPORT)i.putExtra(Intent.EXTRA_TITLE,"Polar-"+exportId.substring(0,8)+".zip");
+        try{startActivityForResult(i,request);}catch(RuntimeException e){toast("无法打开文件选择器");}
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(result!=RESULT_OK||data==null||data.getData()==null||busy||(code!=IMPORT&&code!=EXPORT))return;
+        Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
+        String id=exportId;busy=true;
+        IO.execute(()->{
+            try{
+                if(code==IMPORT)SharedTheme.install(this,uri);
+                else{
+                    SharedTheme t=SharedTheme.read(SharedTheme.file(this,id));
+                    t.doc.put("id","polar-"+UUID.randomUUID().toString().substring(0,12));
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){t.write(out);}
+                }
+                runOnUiThread(()->{if(!isDestroyed()){home();toast(code==IMPORT?"已安装，点选主题预览":"已导出，不含本机授权");}});
+            }catch(Exception e){
+                runOnUiThread(()->{if(!isDestroyed())toast(code==IMPORT?
+                    "请使用伏羲「导出通用主题」的 ZIP（最多 32 份）。旧版 wallpaper.json 包请从「编辑 → 分层动效」导入。":"导出失败，请检查保存位置");});
+            }finally{runOnUiThread(()->busy=false);}
+        });
+    }
+    private SharedTheme load(String id)throws Exception{return SharedTheme.read(SharedTheme.file(this,id));}
+    private void inspect(String id){
+        try{
+            SharedTheme t=load(id);
+            PortableView preview=new PortableView(this,true);
+            preview.bind(t,t.image==null?null:BitmapFactory.decodeByteArray(t.image,0,t.image.length),true);
+            LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
+            body.addView(preview,-1,(int)(180*getResources().getDisplayMetrics().density));
+            TextView note=new TextView(this);
+            note.setText("虚拟预览 · "+t.palette().getString("name")+"\n轻点试用。实键反馈默认关闭。");body.addView(note);
+            new AlertDialog.Builder(this).setTitle(t.name).setView(body)
+                .setPositiveButton("使用主题",(d,w)->{prefs.edit().putString("active",id).apply();changed();})
+                .setNeutralButton("配置",(d,w)->configure(id)).setNegativeButton("管理",(d,w)->edit(id)).show();
+        }catch(Exception e){toast("主题损坏，可删除后重新导入");edit(id);}
+    }
+    private void edit(String id){
+        List<String> rows=new ArrayList<>(Arrays.asList("分层动效 · 导入 / 管理 / 停用","基层 · H5","键面 · 形变与音效","上层 · 触碰反馈","药丸背景"));
+        if(!id.isEmpty())Collections.addAll(rows,"预览与选用","编辑配色和参数","导出通用主题 ZIP","删除本地主题");
+        new AlertDialog.Builder(this).setTitle("编辑 · "+(compatible?"版本匹配":version))
+            .setItems(rows.toArray(new String[0]),(d,i)->{
+                if(i<4){
+                    if(!compatible){toast("仅适配 "+VERSION);return;}
+                    try{startActivity(new Intent(Intent.ACTION_MAIN).setClassName(HOST,HOST+".ui.MainActivity")
+                        .putExtra(OPEN,i==0?"all":Slots.NAMES[i-1]));}
+                    catch(RuntimeException e){toast("请从小狐狸设置 → 北极狐进入");}
+                }else if(i==4)startActivity(new Intent(this,PillActivity.class));
+                else if(i==5)inspect(id);
+                else if(i==6)configure(id);
+                else if(i==7){exportId=id;pick(EXPORT);}
+                else new AlertDialog.Builder(this).setMessage("删除这份主题？原始导入文件不受影响。")
+                    .setPositiveButton("删除",(x,w)->{
+                        try{
+                            if(!SharedTheme.file(this,id).delete())throw new IOException();
+                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id);
+                            if(id.equals(prefs.getString("active","")))e.remove("active");
+                            e.apply();changed();
+                        }catch(Exception err){toast("删除失败");}
+                    }).setNegativeButton("取消",null).show();
+            }).setNegativeButton("返回",null).show();
+    }
+    private void configure(String id){
+        if(id.isEmpty()){
+            new AlertDialog.Builder(this).setTitle("宿主原样").setMessage("请在 LSPosed 中启用北极狐并仅勾选小狐狸，首次启用后重启。选择已安装主题即可配置配色与参数。")
+                .setPositiveButton("知道了",null).show();return;
+        }
+        try{
+            SharedTheme theme=load(id);
+            ScrollView sc=new ScrollView(this);
+            LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
+            fields.setPadding(36,0,36,0);sc.addView(fields);
+            RadioGroup colors=new RadioGroup(this);fields.addView(colors);
+            JSONObject selected=theme.palette();
+            for(int j=0;j<theme.palettes.length();j++){
+                JSONObject p=theme.palettes.getJSONObject(j);
+                RadioButton b=new RadioButton(this);b.setText(p.getString("name"));b.setId(View.generateViewId());
+                colors.addView(b);b.setChecked(p==selected);
+            }
+            Switch feedback=new Switch(this);feedback.setText("本机触键反馈 · 仅原生绘制");
+            feedback.setChecked(prefs.getBoolean("feedback/"+id,false));fields.addView(feedback);
+            Map<String,Switch> gates=new HashMap<>();
+            List<Runnable> capture=new ArrayList<>(),visibility=new ArrayList<>();
+            for(int j=0;j<theme.controls.length();j++){
+                JSONObject o=theme.controls.getJSONObject(j);
+                String kind=o.getString("type"),name=o.getString("label"),key=o.getString("id");
+                int value=o.getInt("default");
+                LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);fields.addView(row);
+                Switch gate=gates.get(o.optString("visibleIf"));
+                if(gate!=null)visibility.add(()->row.setVisibility(gate.isChecked()?View.VISIBLE:View.GONE));
+                TextView label=new TextView(this);label.setText(name);row.addView(label);
+                if(kind.equals("switch")){
+                    Switch b=new Switch(this);b.setText(name);label.setVisibility(View.GONE);
+                    b.setChecked(value==1);row.addView(b);gates.put(key,b);
+                    b.setOnCheckedChangeListener((v,on)->visibility.forEach(Runnable::run));
+                    capture.add(()->set(o,b.isChecked()?1:0));
+                }else if(kind.equals("slider")){
+                    int min=o.getInt("min"),step=o.getInt("step");
+                    SeekBar bar=new SeekBar(this);bar.setMax((o.getInt("max")-min)/step);
+                    bar.setProgress((value-min)/step);bar.setContentDescription(name);
+                    label.setText(name+" · "+value);row.addView(bar);
+                    bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                        public void onProgressChanged(SeekBar b,int n,boolean u){label.setText(name+" · "+(min+n*step));}
+                        public void onStartTrackingTouch(SeekBar b){}
+                        public void onStopTrackingTouch(SeekBar b){}
+                    });
+                    capture.add(()->set(o,min+bar.getProgress()*step));
+                }else{
+                    JSONArray a=o.getJSONArray("choices");List<String> entries=new ArrayList<>();
+                    for(int k=0;k<a.length();k++)entries.add(a.getString(k));
+                    Spinner spinner=new Spinner(this);row.addView(spinner);
+                    spinner.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,entries));
+                    spinner.setSelection(value);capture.add(()->set(o,spinner.getSelectedItemPosition()));
+                }
+                if(o.has("help")){TextView help=new TextView(this);help.setText(o.optString("help"));row.addView(help);}
+            }
+            visibility.forEach(Runnable::run);
+            new AlertDialog.Builder(this).setTitle("配置 · "+theme.name).setView(sc)
+                .setPositiveButton("保存",(d,w)->{
+                    try{
+                        RadioButton picked=colors.findViewById(colors.getCheckedRadioButtonId());
+                        theme.doc.put("defaultTheme",picked.getText().toString());
+                        capture.forEach(Runnable::run);theme.save(this,id);
+                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).apply();changed();
+                    }catch(Exception e){toast("未能保存，原主题已保留");}
+                }).setNegativeButton("取消",null).show();
+        }catch(Exception e){toast("无法读取主题配置");}
+    }
+    private static void set(JSONObject o,int v){
+        try{o.put("default",v);}catch(JSONException e){throw new IllegalArgumentException(e);}
     }
 }

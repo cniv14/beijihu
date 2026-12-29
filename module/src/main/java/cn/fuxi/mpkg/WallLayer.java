@@ -31,6 +31,7 @@ final class WallLayer extends FrameLayout {
     long lastMove;
     final SharedPreferences prefs;
     final int slot;
+    final PortableView art;
     LocalSounds sounds;
     WallLayer[] group;
     float startX,startY;
@@ -76,6 +77,8 @@ final class WallLayer extends FrameLayout {
     WallLayer(Context c,String sample,int index){
         super(c);
         slot=index;id=sample;preview=sample!=null;prefs=Home.prefs(c);
+        art=!preview&&slot<2?new PortableView(c,false):null;
+        if(art!=null)addView(art,-1,-1);
         if(!preview)setTranslationZ(slot==2?100:slot==1?50:0);
         setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -85,6 +88,7 @@ final class WallLayer extends FrameLayout {
     @Override protected void onAttachedToWindow(){
         super.onAttachedToWindow();
         if(!preview)prefs.registerOnSharedPreferenceChangeListener(listener);
+        if(slot==0&&!preview)post(()->{if(isAttachedToWindow()&&art.requestPending()==false)PortableView.refresh(this);});
         refresh();
     }
     @Override protected void onDetachedFromWindow(){
@@ -149,7 +153,7 @@ final class WallLayer extends FrameLayout {
         org.json.JSONObject meta=WallSettings.meta(prefs,id);
         motion=meta.optJSONObject("motion");
 
-        WebView w=new WebView(getContext());web=w;
+        WebView w=new WebView(getContext());web=w;opacity();
         w.setBackgroundColor(0);
         w.setLongClickable(false);
         w.setSoundEffectsEnabled(false);
@@ -234,7 +238,7 @@ final class WallLayer extends FrameLayout {
         if(slot==1&&!preview&&ready)post(this::caps);
     }
     void opacity(){
-        setAlpha(preview?1f:Math.max(0,Math.min(100,prefs.getInt("alpha_"+id,100)))/100f);
+        if(web!=null)web.setAlpha(preview?1f:Math.max(0,Math.min(100,prefs.getInt("alpha_"+id,100)))/100f);
     }
     void size(){
         emit("resize","{width:"+getWidth()+",height:"+getHeight()+"}");
@@ -247,6 +251,7 @@ final class WallLayer extends FrameLayout {
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);size();}
     @Override public void onVisibilityAggregated(boolean shown){
         super.onVisibilityAggregated(shown);visibility();
+        if(shown&&group!=null)PortableView.refresh(this);
     }
     void visibility(){
         if(!ready)return;
@@ -306,6 +311,7 @@ final class WallLayer extends FrameLayout {
     static void feedback(View key,MotionEvent e,InputMethodService ime){
         WallLayer root=find(key);
         if(root==null||root.group==null||!safe(ime))return;
+        if(e.getActionMasked()==MotionEvent.ACTION_DOWN)root.group[1].art.press(key);
         for(WallLayer layer:root.group){
             if(!layer.visible)continue;
             boolean coords=layer.prefs.getBoolean("touch_"+layer.id,false);

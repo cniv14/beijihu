@@ -9,7 +9,7 @@ import android.os.*;
 public final class AppearanceProvider extends ContentProvider {
     @Override public boolean onCreate(){return true;}
     @Override public Bundle call(String method,String arg,Bundle extras){
-        if(!"appearance".equals(method)||arg!=null||extras!=null)throw new SecurityException();
+        if((!"appearance".equals(method)&&!"visual".equals(method))||arg!=null||extras!=null)throw new SecurityException();
         int uid=Binder.getCallingUid();
         Context c=getContext();
         PackageManager pm=c.getPackageManager();
@@ -18,7 +18,7 @@ public final class AppearanceProvider extends ContentProvider {
         try{
             PackageInfo info=pm.getPackageInfo(Appearance.HOST,0);
             if(info.applicationInfo.uid==uid&&Appearance.VERSION.equals(info.versionName))
-                return Appearance.read(c).bundle();
+                return "visual".equals(method)?SharedTheme.snapshot(c):Appearance.read(c).bundle();
         }catch(PackageManager.NameNotFoundException ignored){}
         throw new SecurityException();
     }
