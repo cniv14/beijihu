@@ -51,3 +51,13 @@ deck 修改底板，style 依次匹配 all、north（顶部 22%）、middle、so
 | polar_popup | dj0.y → fd1.k，fd1.m 创建的直接 FrameLayout 子项 | 长按弹层边框与轻染 |
 
 依据 0.0.1-947-g1e581047 APK 的 classes.dex。dj0.setToolbarTools 同样检查 io0 的上述布尔值，getter 只返回 R 布尔字段。未订阅 setCandidateState、setCandidates、setTools 或任何项目文本。样式只挂在本机 ViewOverlay，无可点击控件。切换敏感编辑器、失去可见性、类型不符或关闭主题时移除。悬浮候选、系统窗口和其他弹层没有稳定的同一挂载点，不接管。点击、长按、候选选择和系统入口只走宿主原动作，页面无法派发宿主消息。接管设置页仅替换首页指定外观入口，原 Activity 保留。
+
+## 创作者本机的 model3 驱动协议 1
+
+[Node 适配工具](../tools/model3-local.cjs) 和 [可运行的模拟驱动](../tools/test_model3.cjs) 用于独立、断网的创作环境。工具没有内置 SDK，不是 Android 插件，不会把第三方运行库加载到小狐狸。使用者须确认本地驱动及资产许可，驱动必须来自可信的开发环境，绝不从主题加载。Node 进程本身并非安全沙箱，离线和文件权限由开发环境限制。
+
+1. 将根目录 model3.json 与其引用的文件作为 Map（相对路径 → Uint8Array）交给 inspect(files, entry)。仅接受 Version 3，包含 Moc、Textures，可选 Motions、Expressions。禁止额外文件、外链、音轨引用、物理和姿势扩展。最多 64 个文件、总计 24 MiB、单个 8 MiB、JSON 单个 1 MiB、最多四张 2048×2048 PNG、总像素不超过 8388608。此步骤检查引用和元数据，完整二进制、曲线和纹理解码仍由驱动负责。
+2. 调用 await mount(files, entry, driver)。driver.version 为 1，mocVersions 为支持的 MOC3 头版本字节数组。open(assets, entry) 使用内存映射，返回自己的渲染对象，禁止对未知资源回退到网络或磁盘。驱动自行管理渲染画布和 SDK 生命周期。
+3. capabilities() 返回驱动支持的方法。playMotion(group,index)、setExpression(name) 映射到已声明路径后调用驱动同名方法；setParameter(name,value) 受驱动 ranges 映射的 [min,max] 限制。transform(x,y,scale) 仅接受 ±1 位置和 0.1–4 缩放。pause、resume、close 交给驱动；关闭后拒绝调用。错误码包含 RUNTIME_VERSION、UNKNOWN_MOTION、UNKNOWN_EXPRESSION、RANGE、UNSUPPORTED、CLOSED。运行 node tools/test_model3.cjs 检查协议。
+
+没有获得授权的真实驱动或模型，未验证第三方 SDK 的解码、渲染及设备性能。手机端继续使用上文的单轴单网格接口。
