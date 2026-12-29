@@ -107,6 +107,7 @@ final class WallMenu {
             rows.add(Slots.LABELS[j]+"  ·  "+(selected.isEmpty()?"未启用":title(a,selected))+"  ›");
         }
         ids.removeIf(id->slot>=0&&Slots.index(WallSettings.meta(p,id))!=slot);
+        if(slot<0)rows.add("北极狐设置 · 药丸背景");
         int offset=rows.size();
         for(String id:ids){
             int j=Slots.index(WallSettings.meta(p,id));
@@ -117,6 +118,10 @@ final class WallMenu {
                 try{a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),REQUEST);}
                 catch(Exception e){Toast.makeText(a,"无法启动文件选择器",1).show();}
             }else if(i==1)Slots.clear(p,slot);
+            else if(slot<0&&i==offset-1){
+                try{a.startActivity(new Intent().setClassName(SkyHook.MODULE,"cn.fuxi.mpkg.SettingsActivity"));}
+                catch(RuntimeException e){Toast.makeText(a,"请从桌面打开北极狐",1).show();}
+            }
             else if(i<offset)open(a,i-2);
             else preview(a,ids.get(i-offset));
         }).setNeutralButton("开发指南",(d,i)->Polar.guide(a)).setPositiveButton("试打",(d,i)->Polar.test(a)).setNegativeButton("关闭",null).show();

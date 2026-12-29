@@ -17,7 +17,10 @@ final class Polar {
     try{Home.install(cl);WallMenu.install(cl);}catch(Throwable e){SkyHook.warn(e);}
     try{
       XposedBridge.hookMethod(method(cl.loadClass("com.fxliang.foxy.input.RimeInputMethodService"),"onCreateInputView"),new XC_MethodHook(){
-        protected void afterHookedMethod(MethodHookParam m){ime=new WeakReference<>((InputMethodService)m.thisObject);}
+        protected void afterHookedMethod(MethodHookParam m){
+          ime=new WeakReference<>((InputMethodService)m.thisObject);
+          try{Pill947.refresh((InputMethodService)m.thisObject,cl);}catch(Throwable e){SkyHook.warn(e);}
+        }
       });
       XposedBridge.hookMethod(method(cl.loadClass("e31"),"n"),new XC_MethodHook(){
         protected void afterHookedMethod(MethodHookParam m){

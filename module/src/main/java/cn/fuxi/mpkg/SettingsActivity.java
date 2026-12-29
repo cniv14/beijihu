@@ -55,6 +55,11 @@ public final class SettingsActivity extends Activity {
         action("键面 · 按键形变与音效","surface");
         action("上层 · 透明前景","overlay");
         label("打开小狐狸内的本地管理页。每层可单独替换或停用；选包后可调透明度、音量和反馈权限。未自动打开时，请从小狐狸设置 → 北极狐进入。",15);
+        label("长按菜单",20);
+        Button pill=new Button(this);
+        pill.setText("药丸背景 · 跟随工具栏或独立设置");
+        pill.setOnClickListener(v->startActivity(new Intent(this,PillActivity.class)));
+        box.addView(pill);
         label("隐私与反馈",20);
         label("仅导入可信离线包。节奏和坐标可能暴露输入。新包默认关闭实键反馈和音效；停用全部图层可恢复原外观。",15);
     }

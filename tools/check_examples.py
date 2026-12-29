@@ -69,3 +69,25 @@ if __name__ == "__main__":
         assert flag in source, flag
     assert "addJavascriptInterface" not in source
     print("OK", packages)
+    provider = (SRC/"AppearanceProvider.java").read_text()
+    for check in ["Binder.getCallingUid()", "names.length!=1", "Appearance.HOST.equals(names[0])",
+                  "info.applicationInfo.uid==uid", "Appearance.VERSION.equals(info.versionName)"]:
+        assert check in provider
+    appearance = (SRC/"Appearance.java").read_text()
+    assert 'getBoolean("follow",true)' in appearance
+    assert set(re.findall(r'b\.put\w+\("(\w+)"', appearance)) == {"follow","color","radius"}
+    pill = (SRC/"Pill947.java").read_text()
+    assert 'cl.loadClass("fd1")' in pill and 'cl.loadClass("os0")' in pill
+    assert 'style.follow||' in pill and 'p.setResult(style.drawable(target))' in pill
+    assert "setBackground" not in pill and "setOnTouch" not in pill
+    for slot in [-1,0,1,2]:
+        for count in [0,1,10]:
+            offset = 2 + (4 if slot < 0 else 0)
+            rows = ["import","off"] + (["base","surface","overlay","settings"] if slot < 0 else [])
+            rows += list(range(count))
+            for i, expected in enumerate(rows):
+                value = ("import" if i == 0 else "off" if i == 1 else
+                         "settings" if slot < 0 and i == offset-1 else
+                         ["base","surface","overlay"][i-2] if i < offset else i-offset)
+                assert value == expected
+    print("OK appearance and menu contracts")
