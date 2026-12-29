@@ -35,11 +35,14 @@ final class WallLayer extends FrameLayout {
     WallLayer[] group;
     float startX,startY;
     boolean tracking;
+    String lastCaps;
     final SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->{
         if(k==null||Slots.key(slot).equals(k)||WallMenu.ACTIVE.equals(k)){refresh();return;}
         if(("config_"+id).equals(k)){config=p.getString(k,"{}");emit("settings",config);}
         if(("alpha_"+id).equals(k))opacity();
-        if(("audio_"+id).equals(k)&&!id.isEmpty()){release();refresh();}
+        if(!id.isEmpty()&&(("audio_"+id).equals(k)||("touch_"+id).equals(k)||("beat_"+id).equals(k))){
+            release();refresh();
+        }
     };
     static boolean compatible(Context c){
         try{
@@ -84,7 +87,7 @@ final class WallLayer extends FrameLayout {
         return first instanceof WallLayer&&((WallLayer)first).ready;
     }
     void release(){
-        tracking=false;
+        tracking=false;lastCaps=null;
         if(sounds!=null){sounds.close();sounds=null;}
         motion=null;
         generation++;ready=false;visible=false;
@@ -188,6 +191,36 @@ final class WallLayer extends FrameLayout {
     void emit(String name,String data){
         if(ready&&web!=null)web.evaluateJavascript("window.__polar&&window.__polar('"+name+"',"+data+")",null);
     }
+    // Presentation only: no labels, codes, paths, view IDs or activation state.
+    void caps(){
+        if(preview||slot!=1||!visible||!ready||getWidth()==0||getHeight()==0||
+                !prefs.getBoolean("touch_"+id,false)||!safe(Polar.ime.get())||
+                !(getParent() instanceof ViewGroup))return;
+        ViewGroup grid=(ViewGroup)getParent();
+        StringBuilder rects=new StringBuilder();
+        collect(grid,grid,rects,0);
+        String data="{rects:["+rects+"]}";
+        if(!data.equals(lastCaps)){lastCaps=data;emit("caps",data);}
+    }
+    void collect(ViewGroup grid,ViewGroup node,StringBuilder out,int depth){
+        if(depth>5||out.length()>24000)return;
+        for(int i=0;i<node.getChildCount()&&out.length()<24000;i++){
+            View v=node.getChildAt(i);
+            if(v instanceof WallLayer||v.getVisibility()!=VISIBLE)continue;
+            if("n01".equals(v.getClass().getName())){
+                Rect r=new Rect(0,0,v.getWidth(),v.getHeight());
+                grid.offsetDescendantRectToMyCoords(v,r);
+                if(!r.intersect(0,0,getWidth(),getHeight()))continue;
+                if(out.length()>0)out.append(',');
+                out.append("{x:").append((float)r.left/getWidth()).append(",y:").append((float)r.top/getHeight())
+                    .append(",w:").append((float)r.width()/getWidth()).append(",h:").append((float)r.height()/getHeight()).append('}');
+            }else if(v instanceof ViewGroup)collect(grid,(ViewGroup)v,out,depth+1);
+        }
+    }
+    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+        super.onLayout(changed,l,t,r,b);
+        if(slot==1&&!preview&&ready)post(this::caps);
+    }
     void opacity(){
         setAlpha(preview?1f:Math.max(0,Math.min(100,prefs.getInt("alpha_"+id,100)))/100f);
     }
@@ -206,10 +239,10 @@ final class WallLayer extends FrameLayout {
     void visibility(){
         if(!ready)return;
         visible=isShown()&&getWindowVisibility()==VISIBLE;
-        if(visible)web.onResume();
+        if(visible){web.onResume();post(this::caps);}
         emit("visibility","{visible:"+visible+"}");
         if(!visible){
-            tracking=false;
+            tracking=false;lastCaps=null;
             if(sounds!=null)sounds.pause();
             web.onPause();
         }
@@ -238,6 +271,9 @@ final class WallLayer extends FrameLayout {
         return null;
     }
     static boolean safe(InputMethodService ime){
+        try{return allowed(ime);}catch(RuntimeException ignored){return false;}
+    }
+    private static boolean allowed(InputMethodService ime){
         if(ime==null||!ime.isInputViewShown())return false;
         EditorInfo info=ime.getCurrentInputEditorInfo();
         if(info==null||(info.inputType&InputType.TYPE_MASK_CLASS)!=InputType.TYPE_CLASS_TEXT||
@@ -265,6 +301,7 @@ final class WallLayer extends FrameLayout {
             boolean audio=layer.sounds!=null&&layer.prefs.getBoolean("audio_"+layer.id,false);
             if(events||audio)layer.gesture(e,events,audio);
             if(!coords)continue;
+            if(layer.slot==1&&layer.lastCaps==null)layer.caps();
             int[] src=new int[2],dst=new int[2];
             key.getLocationInWindow(src);layer.getLocationInWindow(dst);
             layer.pointer(e,src[0]-dst[0]+key.getWidth()*.5f,src[1]-dst[1]+key.getHeight()*.5f,key.getWidth(),key.getHeight());

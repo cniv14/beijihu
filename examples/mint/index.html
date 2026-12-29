@@ -1,0 +1,21 @@
+<style>
+body{margin:0;background:linear-gradient(125deg,#f9ead7,#d5eddb 54%,#a9cfc2);overflow:hidden}
+i{position:absolute;width:40vmin;height:40vmin;border-radius:50%;background:radial-gradient(#fff9,transparent 70%);animation:float 14s ease-in-out infinite alternate}
+@keyframes float{to{transform:translate(30vw,-40vh) scale(1.7)}}
+</style>
+<body><script>
+for(let i=0;i<9;i++){
+ const light=document.createElement('i')
+ light.style.cssText='left:'+(i*37%100-15)+'%;top:'+(i*23%100)+'%;animation-delay:-'+i+'s'
+ document.body.append(light)
+}
+let speed=.7, visible=true
+function update(){
+ for(const a of document.getAnimations()){
+  a.playbackRate=speed
+  visible&&speed?a.play():a.pause()
+ }
+}
+Polar.on('settings',s=>{speed=s.speed??.7;update()})
+Polar.on('visibility',e=>{visible=e.visible;update()})
+</script>

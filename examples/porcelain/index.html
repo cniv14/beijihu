@@ -1,0 +1,29 @@
+<style>
+body{margin:0;overflow:hidden}
+b{position:absolute;box-sizing:border-box;border-radius:12px;box-shadow:inset 0 2px #fff9,inset 0 -4px #78443044;border:1px solid #fff7;transition:transform 90ms}
+b.pressed{transform:translateY(2px) scale(.95);box-shadow:inset 0 3px 6px #78443055}
+</style>
+<body><script>
+let caps=[]
+function draw(rects){
+ for(const cap of caps)cap.remove()
+ caps=rects.map(({x,y,w,h},i)=>{
+  const cap=document.createElement('b')
+  const fill=['#fff2cf55','#abe8c844','#b35b3530'][i%3]
+  cap.style.cssText='left:'+x*100+'%;top:'+y*100+'%;width:'+w*100+'%;height:'+h*100+'%;background:'+fill
+  document.body.append(cap)
+  return cap
+ })
+}
+Polar.on('ready',e=>{
+ if(e.preview)draw(Array.from({length:18},(_,i)=>({x:i%6/6+.01,y:Math.floor(i/6)/3+.02,w:.146,h:.28})))
+})
+Polar.on('caps',e=>draw(e.rects))
+Polar.on('key',e=>{
+ if(e.phase!=='down')return
+ const cap=document.elementFromPoint(e.x*innerWidth,e.y*innerHeight)
+ if(!caps.includes(cap))return
+ cap.classList.add('pressed')
+ setTimeout(()=>cap.classList.remove('pressed'),140)
+})
+</script>

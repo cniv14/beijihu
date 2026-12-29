@@ -1,0 +1,31 @@
+<style>body{margin:0;overflow:hidden}canvas{display:block}</style>
+<canvas></canvas><script>
+const c=document.querySelector('canvas'),ctx=c.getContext('2d')
+let drops=[],frame=0,radius=38,pending=0
+function paint(now){
+ ctx.clearRect(0,0,c.width,c.height)
+ drops=drops.filter(d=>now-d.t<330)
+ for(const {x,y,t} of drops){
+  const p=Math.max(0,(now-t)/330)
+  ctx.globalAlpha=1-p
+  ctx.fillStyle='#2596fa';ctx.strokeStyle='#6ccfff';ctx.lineWidth=2
+  ctx.beginPath();ctx.arc(x,y,7*(1-p),0,7);ctx.fill()
+  ctx.beginPath();ctx.arc(x,y,4+radius*p,0,7);ctx.stroke()
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI/3,r=radius*p*1.3
+   ctx.fillRect(x+Math.cos(a)*r,y+Math.sin(a)*r,2,2)
+  }
+ }
+ frame=drops.length?requestAnimationFrame(paint):0
+}
+function drop(x,y){
+ if(drops.length>=8)drops.shift()
+ drops.push({x:x*c.width,y:y*c.height,t:performance.now()})
+ if(!frame)frame=requestAnimationFrame(paint)
+}
+Polar.on('resize',()=>{c.width=innerWidth;c.height=innerHeight})
+Polar.on('settings',e=>radius=e.size||38)
+Polar.on('beat',()=>{clearTimeout(pending);pending=setTimeout(()=>drop(.5,.5),40)})
+Polar.on('key',e=>{if(e.phase==='down'){clearTimeout(pending);drop(e.x,e.y)}})
+Polar.on('visibility',e=>{if(!e.visible){clearTimeout(pending);cancelAnimationFrame(frame);drops=[];frame=0;ctx.clearRect(0,0,c.width,c.height)}})
+</script>

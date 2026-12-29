@@ -151,7 +151,7 @@ final class WallMenu {
         Switch beat=new Switch(a);
         beat.setText("允许手势和节奏反馈（无位置）");
         beat.setChecked(p.getBoolean("beat_"+id,false));box.addView(beat);
-        Switch touch=new Switch(a);touch.setText("允许读取按键位置与节奏");touch.setChecked(p.getBoolean(key,false));
+        Switch touch=new Switch(a);touch.setText("允许位置和节奏（键面含无文字布局）");touch.setChecked(p.getBoolean(key,false));
         box.addView(touch,-1,pad*3);
         Switch audio=new Switch(a);
         audio.setText("启用本地按键音效");

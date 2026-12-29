@@ -1,0 +1,5 @@
+{
+  "api":1,"name":"瓷面 · 轻叩","layer":"surface",
+  "motion":{"down":[{"ms":65,"sx":0.96,"sy":0.88,"dy":0.045}],"up":[{"ms":80,"sy":1.045}],"reset":85},
+  "sounds":{"down":"tap.wav","long":"hollow.wav","left":"brush.wav","right":"brush.wav"}
+}
