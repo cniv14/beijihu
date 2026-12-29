@@ -14,8 +14,9 @@ import org.json.*;
 
 // The only format crossing into the IME is a small, validated visual snapshot.
 final class SharedTheme {
-    static final int IMAGE=160*1024, LIMIT=240*1024;
+    static final int IMAGE=160*1024, LIMIT=376*1024;
     final JSONObject doc;
+    final ThemeMedia media;
     final String name;
     final JSONArray palettes,controls;
     final byte[] image;
@@ -52,13 +53,15 @@ final class SharedTheme {
         Object v=o.get(field);check(v instanceof Integer&&(Integer)v>=min&&(Integer)v<=max);
         return (Integer)v;
     }
-    SharedTheme(JSONObject m,byte[] data)throws Exception{
+    SharedTheme(JSONObject m,byte[] data,Map<String,byte[]> assets)throws Exception{
+        media=m.has("media")?new ThemeMedia(m.getJSONObject("media"),assets):null;
+        check(media!=null||assets.isEmpty());
         doc=m;image=data;
         number(m,"api",2,2);
         check(m.getString("id").matches("[a-z][a-z0-9_-]{0,39}"));
         name=m.getString("id")+"-"+number(m,"version",1,999999999);
         for(Iterator<String> it=m.keys();it.hasNext();)
-            check(Arrays.asList("api","id","version","themes","defaultTheme","keys","controls","effect","background").contains(it.next()));
+            check(Arrays.asList("api","id","version","themes","defaultTheme","keys","controls","effect","background","media").contains(it.next()));
         palettes=m.getJSONArray("themes");
         check(palettes.length()>0&&palettes.length()<=16);
         Set<String> names=new HashSet<>();
@@ -128,26 +131,33 @@ final class SharedTheme {
             check(probe.readInt()==0x504b0304);
         }
         try(ZipFile zip=new ZipFile(file)){
-            check(zip.size()>=1&&zip.size()<=2);
-            byte[] manifest=null,image=null;String path=null;
+            check(zip.size()>=1&&zip.size()<=7);
+            byte[] manifest=null;Map<String,byte[]> files=new HashMap<>();
             for(Enumeration<? extends ZipEntry> it=zip.entries();it.hasMoreElements();){
                 ZipEntry e=it.nextElement();String key=e.getName();
                 boolean main=key.equals("pack.json");
-                check(main?manifest==null:image==null&&key.matches("[a-z0-9][a-z0-9_-]{0,47}\\.(png|jpg)"));
-                int limit=main?32768:IMAGE;
+                check(main?manifest==null:!files.containsKey(key)&&key.matches("[a-z0-9][a-z0-9_-]{0,47}\\.(png|jpg|html|wav)"));
+                int limit=key.endsWith(".png")||key.endsWith(".jpg")?IMAGE:32768;
                 check(e.getSize()>0&&e.getSize()<=limit);
                 byte[] bytes;
                 try(InputStream in=zip.getInputStream(e)){bytes=WallPack.bytes(in,limit);}
                 CRC32 crc=new CRC32();crc.update(bytes);
                 check(bytes.length==e.getSize()&&crc.getValue()==e.getCrc());
-                if(main)manifest=bytes;else{image=bytes;path=key;}
+                if(main)manifest=bytes;else files.put(key,bytes);
             }
             check(manifest!=null);
             String text=new String(manifest,StandardCharsets.UTF_8);
             check(Arrays.equals(manifest,text.getBytes(StandardCharsets.UTF_8)));
             try(JsonReader reader=new JsonReader(new StringReader(text))){
-                SharedTheme theme=new SharedTheme((JSONObject)json(reader,0),image);
-                check(reader.peek()==JsonToken.END_DOCUMENT&&Objects.equals(path,theme.imageName));
+                JSONObject doc=(JSONObject)json(reader,0);
+                byte[] image=null;
+                if(doc.has("background")){
+                    String name=doc.getJSONObject("background").getString("src");
+                    check(name.endsWith(".jpg")||name.endsWith(".png"));
+                    image=files.remove(name);
+                }
+                SharedTheme theme=new SharedTheme(doc,image,files);
+                check(reader.peek()==JsonToken.END_DOCUMENT);
                 return theme;
             }
         }
@@ -168,7 +178,7 @@ final class SharedTheme {
         m.put("themes",new JSONArray().put(new JSONObject().put("name","自定义").put("day",day).put("night",night)));
         m.put("effect","wave").put("controls",new JSONArray().put(new JSONObject()
             .put("type","switch").put("id","enabled").put("label","触键光波").put("default",0)));
-        SharedTheme t=new SharedTheme(m,null);
+        SharedTheme t=new SharedTheme(m,null,Collections.emptyMap());
         t.save(c,id);
         prefs(c).edit().putString(id,t.name).apply();
         return id;
@@ -201,6 +211,9 @@ final class SharedTheme {
         check(manifest.length<=32768);
         try(ZipOutputStream zip=new ZipOutputStream(out)){
             zip.putNextEntry(new ZipEntry("pack.json"));zip.write(manifest);zip.closeEntry();
+            if(media!=null)for(Map.Entry<String,byte[]> entry:media.files.entrySet()){
+                zip.putNextEntry(new ZipEntry(entry.getKey()));zip.write(entry.getValue());zip.closeEntry();
+            }
             if(image!=null){zip.putNextEntry(new ZipEntry(imageName));zip.write(image);zip.closeEntry();}
         }
     }
@@ -219,6 +232,16 @@ final class SharedTheme {
             if(id.isEmpty())return out;
             SharedTheme t=read(file(c,id));
             out.putString("visual",t.doc.toString());out.putByteArray("image",t.image);
+            if(t.media!=null){
+                int mask=p.getInt("media/"+id,0)&t.media.approved;
+                out.putInt("mask",mask);
+                for(int i=0;i<5;i++)if((mask&(1<<i))!=0)out.putByteArray(ThemeMedia.SLOTS[i],t.media.bytes(i));
+                // Never transfer unapproved or disabled files to the host.
+                JSONObject spec=t.media.spec;
+                for(int i=0;i<5;i++)if((mask&(1<<i))==0)spec.remove(ThemeMedia.SLOTS[i]);
+                if(mask==0)t.doc.remove("media");
+                out.putString("visual",t.doc.toString());
+            }
             out.putBoolean("feedback",p.getBoolean("feedback/"+id,false));
         }catch(Exception ignored){out.clear();}
         return out;

@@ -122,9 +122,20 @@ public final class SettingsActivity extends Activity {
             PortableView preview=new PortableView(this,true);
             preview.bind(t,t.image==null?null:BitmapFactory.decodeByteArray(t.image,0,t.image.length),true);
             LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
-            body.addView(preview,-1,(int)(180*getResources().getDisplayMetrics().density));
+            FrameLayout stage=new FrameLayout(this);stage.addView(preview,-1,-1);
+            if(t.media!=null){
+                int mask=prefs.getInt("media/"+id,0)&t.media.approved;
+                preview.previewMask(mask);
+                for(int i=0;i<3;i++){
+                    View page=t.media.layer(this,i,mask,t.media.opacity);
+                    if(page!=null)stage.addView(page,-1,-1);
+                }
+            }
+            body.addView(stage,-1,(int)(180*getResources().getDisplayMetrics().density));
             TextView note=new TextView(this);
             note.setText("虚拟预览 · "+t.palette().getString("name")+"\n轻点试用。实键反馈默认关闭。");body.addView(note);
+            if(t.media!=null)note.append("\n通用媒体 · 请在配置中逐项启用，预览静音。"+
+                (t.media.approved!=t.media.available?"未审核页面仅随包保存。":""));
             new AlertDialog.Builder(this).setTitle(t.name).setView(body)
                 .setPositiveButton("使用主题",(d,w)->{prefs.edit().putString("active",id).apply();changed();})
                 .setNeutralButton("配置",(d,w)->configure(id)).setNegativeButton("管理",(d,w)->edit(id)).show();
@@ -153,7 +164,7 @@ public final class SettingsActivity extends Activity {
                     .setPositiveButton("删除",(x,w)->{
                         try{
                             if(!SharedTheme.file(this,id).delete())throw new IOException();
-                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id);
+                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id);
                             if(id.equals(prefs.getString("active","")))e.remove("active");
                             e.apply();changed();
                         }catch(Exception err){toast("删除失败");}
@@ -216,6 +227,25 @@ public final class SettingsActivity extends Activity {
             feedback.setChecked(prefs.getBoolean("feedback/"+id,false));fields.addView(feedback);
             Map<String,Switch> gates=new HashMap<>();
             List<Runnable> capture=new ArrayList<>(),visibility=new ArrayList<>();
+            int[] flags={0};
+            if(theme.media!=null){
+                ThemeMedia media=theme.media;
+                TextView note=new TextView(this);note.setText("通用媒体 · 开关仅本机有效。审核页面仅显示离线 CSS 动画，不接收输入。");
+                fields.addView(note);
+                for(int i=0;i<5;i++){
+                    int bit=1<<i;
+                    if((media.available&bit)==0)continue;
+                    boolean supported=(media.approved&bit)!=0;
+                    Switch toggle=new Switch(this);
+                    toggle.setText(ThemeMedia.LABELS[i]+(supported?"":" · 未审核，仅保留导出"));
+                    toggle.setEnabled(supported);
+                    toggle.setChecked(supported&&(prefs.getInt("media/"+id,0)&bit)!=0);
+                    fields.addView(toggle);
+                    capture.add(()->{if(toggle.isChecked())flags[0]|=bit;});
+                }
+                if((media.available&15)!=0)percent(fields,media.spec,"opacity","媒体不透明度",media.opacity,capture);
+                if((media.available&16)!=0)percent(fields,media.spec,"volume","短音音量",media.volume,capture);
+            }
             for(int j=0;j<theme.controls.length();j++){
                 JSONObject o=theme.controls.getJSONObject(j);
                 String kind=o.getString("type"),name=o.getString("label"),key=o.getString("id");
@@ -256,10 +286,21 @@ public final class SettingsActivity extends Activity {
                         RadioButton picked=colors.findViewById(colors.getCheckedRadioButtonId());
                         theme.doc.put("defaultTheme",picked.getText().toString());
                         capture.forEach(Runnable::run);theme.save(this,id);
-                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).apply();changed();
+                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).putInt("media/"+id,flags[0]).apply();changed();
                     }catch(Exception e){toast("未能保存，原主题已保留");}
                 }).setNegativeButton("取消",null).show();
         }catch(Exception e){toast("无法读取主题配置");}
+    }
+    private void percent(LinearLayout fields,JSONObject spec,String key,String name,int initial,List<Runnable> capture){
+        TextView label=new TextView(this);label.setText(name+" · "+initial+"%");fields.addView(label);
+        SeekBar bar=new SeekBar(this);bar.setMax(100);bar.setProgress(initial);bar.setContentDescription(name);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar b,int value,boolean user){label.setText(name+" · "+value+"%");}
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+        });
+        fields.addView(bar);
+        capture.add(()->{try{spec.put(key,bar.getProgress());}catch(JSONException e){throw new IllegalArgumentException(e);}});
     }
     private static void set(JSONObject o,int v){
         try{o.put("default",v);}catch(JSONException e){throw new IllegalArgumentException(e);}

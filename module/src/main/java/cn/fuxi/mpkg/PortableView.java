@@ -15,6 +15,9 @@ final class PortableView extends View {
     private final Rect rect=new Rect();
     private final int[] day=new int[9],night=new int[9];
     private Bitmap bitmap;
+    private ThemeMedia media;
+    private final ThemeMedia.Tap tap=new ThemeMedia.Tap();
+    private int mask;
     private boolean active,feedback,rise,enabled;
     private int face,pressed,radius,tint,duration;
     private float x,y;
@@ -38,21 +41,31 @@ final class PortableView extends View {
             try{
                 b=app.getContentResolver().call(Appearance.URI,"visual",null,null);
                 if(b!=null&&b.containsKey("visual")){
-                    theme=new SharedTheme(new JSONObject(b.getString("visual")),b.getByteArray("image"));
+                    Map<String,byte[]> assets=new HashMap<>();
+                    JSONObject m=new JSONObject(b.getString("visual")),spec=m.optJSONObject("media");
+                    if(spec!=null)for(String role:ThemeMedia.SLOTS)if(spec.has(role))
+                        assets.put(spec.getString(role),b.getByteArray(role));
+                    theme=new SharedTheme(m,b.getByteArray("image"),assets);
                     if(theme.image!=null)image=BitmapFactory.decodeByteArray(theme.image,0,theme.image.length);
                 }
             }catch(Exception ignored){theme=null;}
             SharedTheme next=theme;Bitmap pixels=image;
+            int flags=b==null?0:b.getInt("mask",0);
             boolean allow=b!=null&&b.getBoolean("feedback",false);
             handler.post(()->{
                 if(!token.equals(base.request)||!layer.isAttachedToWindow())return;
                 base.bind(next,pixels,allow);
-                layer.group[1].art.bind(next,null,allow);
+                PortableView keys=layer.group[1].art;
+                keys.bind(next,null,allow);
+                int bits=next==null||next.media==null?0:flags&next.media.approved;
+                keys.mask=bits;
+                keys.tap.open(app,keys.media,bits,keys.media==null?0:keys.media.volume);
+                for(int i=0;i<3;i++)layer.group[i].showPage(keys.media,bits);
             });
         });
     }
     void bind(SharedTheme t,Bitmap image,boolean allow){
-        active=false;bitmap=image;feedback=false;pulse=-10000;
+        active=false;media=t==null?null:t.media;mask=0;bitmap=image;feedback=false;pulse=-10000;
         try{
             if(t==null)return;
             JSONObject p=t.palette(),k=t.doc.optJSONObject("keys");
@@ -79,6 +92,7 @@ final class PortableView extends View {
         }catch(Exception ignored){active=false;}finally{invalidate();}
     }
     void press(View v){
+        if(active)tap.play();
         if(!active||!feedback||!(getParent() instanceof WallLayer))return;
         ViewGroup grid=(ViewGroup)getParent().getParent();
         rect.set(0,0,v.getWidth(),v.getHeight());
@@ -94,7 +108,7 @@ final class PortableView extends View {
         return true;
     }
     @Override protected void onDetachedFromWindow(){
-        request=null;bitmap=null;active=false;super.onDetachedFromWindow();
+        request=null;bitmap=null;media=null;tap.close();active=false;super.onDetachedFromWindow();
     }
     @Override protected void onDraw(Canvas canvas){
         if(!active)return;
@@ -149,5 +163,8 @@ final class PortableView extends View {
         paint.setColor(tones[4]);paint.setAlpha(105);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp);
         canvas.drawRoundRect(box,radius*dp,radius*dp,paint);
         paint.setStyle(Paint.Style.FILL);paint.setAlpha(255);
+        if(media!=null&&(mask&8)!=0)media.mark(canvas,box.right-dp,box.top+dp,Math.min(box.width(),box.height())*.19f,media.opacity);
     }
+    void previewMask(int flags){mask=flags;invalidate();}
+    void suspendMedia(){tap.close();mask=0;request=null;}
 }

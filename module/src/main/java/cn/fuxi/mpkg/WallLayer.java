@@ -32,6 +32,13 @@ final class WallLayer extends FrameLayout {
     final SharedPreferences prefs;
     final int slot;
     final PortableView art;
+    private View pageLayer;
+    void showPage(ThemeMedia media,int mask){
+        if(pageLayer!=null){removeView(pageLayer);pageLayer=null;}
+        if(media==null)return;
+        pageLayer=media.layer(getContext(),slot,mask,media.opacity);
+        if(pageLayer!=null)addView(pageLayer,-1,-1);
+    }
     LocalSounds sounds;
     WallLayer[] group;
     float startX,startY;
@@ -92,6 +99,7 @@ final class WallLayer extends FrameLayout {
         refresh();
     }
     @Override protected void onDetachedFromWindow(){
+        showPage(null,0);
         removeCallbacks(reload);
         prefs.unregisterOnSharedPreferenceChangeListener(listener);
         release();
@@ -252,6 +260,7 @@ final class WallLayer extends FrameLayout {
     @Override public void onVisibilityAggregated(boolean shown){
         super.onVisibilityAggregated(shown);visibility();
         if(shown&&group!=null)PortableView.refresh(this);
+        if(!shown&&art!=null)art.suspendMedia();
     }
     void visibility(){
         if(!ready)return;
