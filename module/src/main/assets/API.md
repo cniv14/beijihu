@@ -13,7 +13,7 @@ ZIP 根目录直接放 wallpaper.json 和 index.html，不套外层文件夹。U
 }}
 ```
 
-index.html 可以只写 <body></body>。overlay 是透明前景，能跨越按键绘制，勿铺满不透明底色。background 是默认背景层，原主题的实心键帽会遮挡它。一次启用一个包。两层任选其一，都可以搭配原生形变。
+index.html 可以只写 <body></body>。overlay 是透明前景，能跨越按键绘制，勿铺满不透明底色。background 是默认背景层，原主题的实心键帽会遮挡它。surface 在原生按键上方、overlay 下方。每层各选一个包，三层独立 WebView，不更改键区布局。可为每包设置 0–100% 视觉不透明度，透明不等于停用。旧版单包依照 layer 继续显示，首次替换或关闭该层后以新选择为准。多层定义 motion 时只取第一份有效配置，依次为 surface、overlay、background。
 
 ## 原生键帽
 
@@ -42,9 +42,18 @@ Polar.on('key', e => {
 
 - key 包含 phase（down/up/move/cancel）、pointer、归一化键中心 x/y 和宽高 width/height。左上角为零，move 最快约 32 毫秒一次。预览使用触点和模拟大小。
 - touch 是兼容事件，仅含 phase、x、y。beat 每次按下触发一次。
-- 实键事件需用户按包授权。标准密码、非文本和禁止个性化学习的输入框不发事件。原生形变独立运行。
+- 实键事件需用户按包授权。标准密码、非文本和禁止个性化学习的输入框不发事件。敏感输入也停用模块按键形变与音效。
 - ready 含 preview。resize 给出物理像素 width、height。visibility 的 visible 为 false 时停止动画。使用 CSS 像素绘图时参考 innerWidth 和 innerHeight。
 - 在清单 options 中声明最多 18 个选项。例如 [{"id":"life","label":"时长","default":480,"min":240,"max":900}]。布尔 default 生成开关，数字需要 min/max。settings 事件给出当前值对象。预览调节实时发送，应用后按包保存。
+
+## 事件与声音扩展
+
+- ready 还提供 layer。layout.landscape 是系统横屏标志，theme.dark 是系统深色模式，不代表宿主配色。就绪、视图尺寸或系统配置变化时发送。隐藏时暂停页面，切包或卸载视图销毁页面并释放音池。
+- 新包默认不发送实键事件。开启节奏后可监听 beat 和 gesture，后者的 action 为 down、cancel、up 或释放时识别的 click、long、left、right、upward、downward。滑动阈值为两倍系统触摸容差，长按按系统超时判断，释放先发分类再发 up。属于单触点视觉估计，不代表宿主已提交输入。离线预览始终允许模拟手势。
+- 位置授权包含节奏，另发 key、touch。实键仅提供键中心，非屏幕坐标。surface 还可监听 caps，rects 为归一化左上角 x、y 和 w、h，无标签或键码。首次显示时若编辑器尚未就绪，可在首次有效触碰后收到。预览自行使用虚拟网格。坐标、布局与时序可能推断输入，不应记录或发送。只安装自己审查过的包。
+- WebView 禁用网络加载、文件、content、DOM 存储、外部跳转及原生脚本桥，使用 sandbox CSP 和包内资源拦截。页面没有原生播放接口，不向页面提供 WAV。受限 WebView 并非独立系统沙箱，无法保证任意恶意代码或有缺陷的系统 WebView 安全。不要运行不可信脚本。
+- sounds 映射以上 action 到包内 WAV 相对路径，最多 6 项。每个样本为单声道 16 位小端 PCM，8000–48000 Hz，标准 44 字节头，无附加块，最长 500 ms。示例见 examples/porcelain。音效与网页事件分开授权，默认关闭，开启后默认音量 35%。原生 SoundPool 每层最多 2 流，跨层限频 45 ms，同时触发时先成功播放者优先。系统静音、振动、系统音量为零、加载失败或未就绪时跳过。应用后在普通文本框试打。
+- 清单创作规范见 docs/wallpaper.schema.json。运行时保留 API 1 宽容解析，音频映射另做路径引用与 PCM 头、尺寸检查。
 
 ## 小狐狸挂载点
 
@@ -52,6 +61,10 @@ Polar.on('key', e => {
 
 - SkyHook 按包过滤。Home 使用 SettingsHomeFragment 父类 X(PreferenceScreen) 和 Preference.s(View) 添加设置入口。
 - WallMenu 在 jb.onActivityResult(int,int,Intent) 接收文件选择结果，识别请求码 0x5F21。
-- Polar 在 RimeInputMethodService.onCreateInputView 后弱引用服务。e31.n() 后把 WallLayer 挂在键区 FrameLayout 的第一个子节点，前景用 translationZ 提升。
-- n01.onTouchEvent(MotionEvent) 前读取事件和 A 字段，交给 KeyMotion 和 WallLayer.feedback，不拦截原事件。
+- Polar 在 RimeInputMethodService.onCreateInputView 后弱引用服务。e31.n() 后在键区 FrameLayout 起始位置挂三个 WallLayer，键面和上层通过 translationZ 提升。
+- n01.onTouchEvent(MotionEvent) 前读取事件，仅在原生 motion.keys 匹配时读取 A 字段，交给 KeyMotion 和 WallLayer.feedback，不拦截原事件。
 - WallLayer 通过受限 WebView 本地加载，退出时销毁页面。WallSettings 生成配置项。没有候选排序、剪贴板同步或布局替换。
+
+- 桌面与 LSPosed 打开 SettingsActivity，显式启动小狐狸 MainActivity。onCreate 和 onNewIntent 只接受固定页面名，不能通过 Intent 导入、授权或应用包。版本不符时关闭分层入口。
+- 药丸适配依据为 fxliang/foxy 官方 v0.0.1 发布资产 com.fxliang.foxy-0.0.1-947-g1e581047-arm64-v8a-release.apk，SHA-256 为 ec13aa25209256f085dcdf4fbe1e2fb0430461ba6dab1e2ff9763ffdaac5b507。静态检查显示 fd1.m 与 fd1.g 调用 fd1.k(float,int,os0,View)，分别用于长按菜单外框和普通项。后者工厂在无键图且有工具图时走 c11.x，工具栏 io0.r 也使用 c11.x。仅独立模式替换 fd1.k 返回值，不拦截共用工厂、工具栏、选中分支或普通按键弹泡。
+- 模块私有偏好只通过 AppearanceProvider 按调用 UID、唯一包名及固定版本校验后返回三个外观值。创建输入视图后异步读取，不在触摸热路径访问。进程重启前可能有旧 Drawable 缓存。系统包可见性限制、读取失败或签名不匹配时保持宿主绘制。这里的签名指 Java 方法签名。

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "北极狐动效包 API 1",
+  "type": "object",
+  "required": ["api","name"],
+  "properties": {
+    "api": {"const":1},
+    "name": {"type":"string","minLength":1,"maxLength":48,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},
+    "layer": {"enum":["background","surface","overlay"],"default":"background"},
+    "sounds": {
+      "type":"object","maxProperties":6,
+      "propertyNames":{"enum":["down","up","click","long","cancel","left","right","upward","downward"]},
+      "additionalProperties":{"type":"string","maxLength":180,"pattern":"^([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.wav$"}
+    },
+    "motion":{"$ref":"#/$defs/motion"},
+    "options":{"type":"array","maxItems":18,"items":{
+      "type":"object","required":["id","label","default"],
+      "properties":{
+        "id":{"type":"string","pattern":"^[a-zA-Z][a-zA-Z0-9_]{0,31}$"},
+        "label":{"type":"string","maxLength":32},
+        "default":{"type":["boolean","number"]},
+        "min":{"type":"number","minimum":-10000},
+        "max":{"type":"number","maximum":10000}
+      },
+      "if":{"properties":{"default":{"type":"number"}}},"then":{"required":["min","max"]}
+    }}
+  },
+  "$defs":{
+    "frames":{"type":"array","maxItems":32,"items":{"type":"object","properties":{
+      "ms":{"type":"number","minimum":8,"maximum":1200},
+      "ease":{"enum":["linear","in","out","smooth"]},
+      "alpha":{"type":"number","minimum":0,"maximum":1},
+      "sx":{"type":"number","minimum":0.2,"maximum":2},
+      "sy":{"type":"number","minimum":0.2,"maximum":2},
+      "dx":{"type":"number","minimum":-1,"maximum":1},
+      "dy":{"type":"number","minimum":-1,"maximum":1},
+      "rotate":{"type":"number","minimum":-360,"maximum":360},
+      "skewX":{"type":"number","minimum":-55,"maximum":55},
+      "skewY":{"type":"number","minimum":-55,"maximum":55}
+    }}},
+    "motion":{"type":"object","properties":{
+      "down":{"$ref":"#/$defs/frames"},"hold":{"$ref":"#/$defs/frames"},
+      "up":{"$ref":"#/$defs/frames"},"cancel":{"$ref":"#/$defs/frames"},
+      "pivotX":{"type":"number","minimum":0,"maximum":1},"pivotY":{"type":"number","minimum":0,"maximum":1},
+      "reset":{"type":"number","minimum":8,"maximum":600},"delay":{"type":"number","minimum":0,"maximum":1500},
+      "keys":{"type":"object","additionalProperties":{"$ref":"#/$defs/motion"}}
+    }}
+  }
+}

@@ -36,14 +36,25 @@ final class WallLayer extends FrameLayout {
     float startX,startY;
     boolean tracking;
     String lastCaps;
-    final SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->{
-        if(k==null||Slots.key(slot).equals(k)||WallMenu.ACTIVE.equals(k)){refresh();return;}
+    final SharedPreferences.OnSharedPreferenceChangeListener listener=this::changed;
+    final Runnable reload=this::refresh;
+    void changed(SharedPreferences p,String k){
+        if(k==null||Slots.key(slot).equals(k)||WallMenu.ACTIVE.equals(k)){
+            if(!Slots.active(p,slot).equals(id))scheduleReload();
+            return;
+        }
         if(("config_"+id).equals(k)){config=p.getString(k,"{}");emit("settings",config);}
         if(("alpha_"+id).equals(k))opacity();
         if(!id.isEmpty()&&(("audio_"+id).equals(k)||("touch_"+id).equals(k)||("beat_"+id).equals(k))){
-            release();refresh();
+            scheduleReload();
         }
-    };
+    }
+    void scheduleReload(){
+        // Stop the old page now, then load once after all preference callbacks.
+        release();
+        removeCallbacks(reload);
+        post(reload);
+    }
     static boolean compatible(Context c){
         try{
             return SkyHook.FOXY.equals(c.getPackageName())&&SettingsActivity.VERSION.equals(
@@ -77,6 +88,7 @@ final class WallLayer extends FrameLayout {
         refresh();
     }
     @Override protected void onDetachedFromWindow(){
+        removeCallbacks(reload);
         prefs.unregisterOnSharedPreferenceChangeListener(listener);
         release();
         super.onDetachedFromWindow();
@@ -193,12 +205,12 @@ final class WallLayer extends FrameLayout {
     }
     // Presentation only: no labels, codes, paths, view IDs or activation state.
     void caps(){
-        if(preview||slot!=1||!visible||!ready||getWidth()==0||getHeight()==0||
+        if(!isAttachedToWindow()||preview||slot!=1||!visible||!ready||getWidth()==0||getHeight()==0||
                 !prefs.getBoolean("touch_"+id,false)||!safe(Polar.ime.get())||
                 !(getParent() instanceof ViewGroup))return;
         ViewGroup grid=(ViewGroup)getParent();
         StringBuilder rects=new StringBuilder();
-        collect(grid,grid,rects,0);
+        try{collect(grid,grid,rects,0);}catch(RuntimeException ignored){return;}
         String data="{rects:["+rects+"]}";
         if(!data.equals(lastCaps)){lastCaps=data;emit("caps",data);}
     }
@@ -239,7 +251,7 @@ final class WallLayer extends FrameLayout {
     void visibility(){
         if(!ready)return;
         visible=isShown()&&getWindowVisibility()==VISIBLE;
-        if(visible){web.onResume();post(this::caps);}
+        if(visible){web.onResume();if(slot==1&&!preview)post(this::caps);}
         emit("visibility","{visible:"+visible+"}");
         if(!visible){
             tracking=false;lastCaps=null;
