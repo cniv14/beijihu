@@ -38,7 +38,12 @@ final class SharedTheme {
                 while(r.hasNext())a.put(json(r,depth+1));
                 r.endArray();return a;
             case STRING:return r.nextString();
-            case NUMBER:return r.nextInt();
+            case NUMBER:
+                String raw=r.nextString();
+                try{return Integer.valueOf(raw);}
+                catch(NumberFormatException e){
+                    double value=Double.parseDouble(raw);check(Double.isFinite(value));return value;
+                }
             case BOOLEAN:return r.nextBoolean();
             default:throw new IOException("清单数据无效");
         }
@@ -190,10 +195,12 @@ final class SharedTheme {
         File tmp=File.createTempFile("theme",".part",base);
         try{
             try(InputStream in=c.getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(tmp)){
-                out.write(WallPack.bytes(in,LIMIT));
+                FullTheme.copy(in,out,34L*FullTheme.MB,null);
             }
-            SharedTheme theme=read(tmp);
             String id=UUID.randomUUID().toString();
+            SharedTheme theme;
+            try{theme=read(tmp);}
+            catch(Exception unsupported){FullTheme.retain(c,tmp,id);return id;}
             check(tmp.renameTo(file(c,id)));
             prefs(c).edit().putString(id,theme.name).apply();
             return id;

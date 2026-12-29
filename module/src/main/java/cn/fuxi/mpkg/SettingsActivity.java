@@ -22,7 +22,7 @@ public final class SettingsActivity extends Activity {
     private boolean compatible,busy;
     private SharedPreferences prefs;
     private String version,exportId;
-    private static final int IMPORT=52,EXPORT=53;
+    private static final int IMPORT=52,EXPORT=53,ORIGINAL=54;
     private void label(String text,int size){
         TextView t=new TextView(this);
         t.setText(text);t.setTextSize(size);
@@ -92,23 +92,29 @@ public final class SettingsActivity extends Activity {
         if(busy)return;
         Intent i=new Intent(request==IMPORT?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType(request==IMPORT?"*/*":"application/zip");
+        if(request==ORIGINAL)i.putExtra(Intent.EXTRA_TITLE,"Fuxi-Original-"+exportId.substring(0,8)+".zip");
         if(request==EXPORT)i.putExtra(Intent.EXTRA_TITLE,"Polar-"+exportId.substring(0,8)+".zip");
         try{startActivityForResult(i,request);}catch(RuntimeException e){toast("无法打开文件选择器");}
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(result!=RESULT_OK||data==null||data.getData()==null||busy||(code!=IMPORT&&code!=EXPORT))return;
+        if(result!=RESULT_OK||data==null||data.getData()==null||busy||(code!=IMPORT&&code!=EXPORT&&code!=ORIGINAL))return;
         Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
         String id=exportId;busy=true;
         IO.execute(()->{
             try{
                 if(code==IMPORT)SharedTheme.install(this,uri);
-                else{
+                else if(code==ORIGINAL){
+                    try(InputStream in=new FileInputStream(FullTheme.original(this,id));
+                        OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        FullTheme.copy(in,Objects.requireNonNull(out),34L*FullTheme.MB,null);
+                    }
+                }else{
                     SharedTheme t=SharedTheme.read(SharedTheme.file(this,id));
                     t.doc.put("id","polar-"+UUID.randomUUID().toString().substring(0,12));
                     try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){t.write(out);}
                 }
-                runOnUiThread(()->{if(!isDestroyed()){home();toast(code==IMPORT?"已安装，点选主题预览":"已导出，不含本机授权");}});
+                runOnUiThread(()->{if(!isDestroyed()){home();toast(code==IMPORT?"已安装，点选主题预览":code==ORIGINAL?"已取回未修改的原包":"已导出，不含本机授权");}});
             }catch(Exception e){
                 runOnUiThread(()->{if(!isDestroyed())toast(code==IMPORT?
                     "请使用伏羲「导出通用主题」的 ZIP（最多 32 份）。旧版 wallpaper.json 包请从「编辑 → 分层动效」导入。":"导出失败，请检查保存位置");});
@@ -134,6 +140,7 @@ public final class SettingsActivity extends Activity {
             body.addView(stage,-1,(int)(180*getResources().getDisplayMetrics().density));
             TextView note=new TextView(this);
             note.setText("虚拟预览 · "+t.palette().getString("name")+"\n轻点试用。实键反馈默认关闭。");body.addView(note);
+            if(FullTheme.original(this,id).isFile())note.append("\n已提取通用外观，专用布局、视频和脚本等不执行。管理中可取回原包。");
             if(t.media!=null)note.append("\n通用媒体 · 请在配置中逐项启用，预览静音。"+
                 (t.media.approved!=t.media.available?"未审核页面仅随包保存。":""));
             new AlertDialog.Builder(this).setTitle(t.name).setView(body)
@@ -145,6 +152,9 @@ public final class SettingsActivity extends Activity {
         List<String> rows=new ArrayList<>(Arrays.asList("分层动效 · 导入 / 管理 / 停用","基层 · H5","键面 · 形变与音效","上层 · 触碰反馈","药丸背景"));
         rows.add("新建通用主题");
         if(!id.isEmpty())Collections.addAll(rows,"预览与选用","编辑当前配色","导出通用主题 ZIP","删除本地主题");
+        if(!id.isEmpty())try{
+            if(FullTheme.original(this,id).isFile())rows.add("取回伏羲原包 · 不含本地编辑");
+        }catch(IOException ignored){}
         new AlertDialog.Builder(this).setTitle("编辑 · "+(compatible?"版本匹配":version))
             .setItems(rows.toArray(new String[0]),(d,i)->{
                 if(i<4){
@@ -160,9 +170,12 @@ public final class SettingsActivity extends Activity {
                 else if(i==6)inspect(id);
                 else if(i==7)editPalette(id);
                 else if(i==8){exportId=id;pick(EXPORT);}
-                else new AlertDialog.Builder(this).setMessage("删除这份主题？原始导入文件不受影响。")
+                else if(i==10){exportId=id;pick(ORIGINAL);}
+                else new AlertDialog.Builder(this).setMessage("删除主题及本机原包副本？外部导入文件不受影响。")
                     .setPositiveButton("删除",(x,w)->{
                         try{
+                            File original=FullTheme.original(this,id);
+                            if(original.exists()&&!original.delete())throw new IOException();
                             if(!SharedTheme.file(this,id).delete())throw new IOException();
                             SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id);
                             if(id.equals(prefs.getString("active","")))e.remove("active");
