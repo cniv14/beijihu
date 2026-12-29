@@ -81,7 +81,7 @@ public final class SettingsActivity extends Activity {
         box.addView(fox,dp(58),dp(58));
         label("北极狐  /  主题",26);
         label("当前 · "+(current.isEmpty()?"宿主原样":prefs.getString(current,"自定义主题")),18);
-        if(!current.isEmpty()&&prefs.getBoolean("panel/"+current,false)){
+        if(!current.isEmpty()&&prefs.contains("digest/"+current)&&prefs.getBoolean("panel/"+current,false)){
             label("H5 外观接管 · 敏感输入恢复原生",14);
             button("恢复原生界面",()->{prefs.edit().remove("panel/"+current).apply();changed();});
         }else label("扩展原生界面",14);
@@ -202,7 +202,7 @@ public final class SettingsActivity extends Activity {
                             File original=FullTheme.original(this,id);
                             if(original.exists()&&!original.delete())throw new IOException();
                             if(!SharedTheme.file(this,id).delete())throw new IOException();
-                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id).remove("panel/"+id);
+                            SharedPreferences.Editor e=prefs.edit().remove(id).remove("feedback/"+id).remove("media/"+id).remove("panel/"+id).remove("digest/"+id);
                             if(id.equals(prefs.getString("active","")))e.remove("active");
                             e.apply();changed();
                         }catch(Exception err){toast("删除失败");}
@@ -280,7 +280,7 @@ public final class SettingsActivity extends Activity {
                     toggle.setEnabled(supported);
                     toggle.setChecked(supported&&(prefs.getInt("media/"+id,0)&bit)!=0);
                     if(panel){
-                        toggle.setChecked(supported&&prefs.getBoolean("panel/"+id,false)&&toggle.isChecked());
+                        toggle.setChecked(supported&&prefs.getBoolean("panel/"+id,false)&&PolarPanel.fingerprint(media.bytes(0)).equals(prefs.getString("digest/"+id,""))&&toggle.isChecked());
                         boolean[] confirmed={false};
                         toggle.setOnCheckedChangeListener((v,on)->{
                             if(!on||confirmed[0])return;
@@ -336,7 +336,7 @@ public final class SettingsActivity extends Activity {
                         RadioButton picked=colors.findViewById(colors.getCheckedRadioButtonId());
                         theme.doc.put("defaultTheme",picked.getText().toString());
                         capture.forEach(Runnable::run);theme.save(this,id);
-                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).putBoolean("panel/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0).putInt("media/"+id,flags[0]).apply();changed();
+                        prefs.edit().putBoolean("feedback/"+id,feedback.isChecked()).putBoolean("panel/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0).putString("digest/"+id,theme.media!=null&&theme.media.panel()&&(flags[0]&1)!=0?PolarPanel.fingerprint(theme.media.bytes(0)):"").putInt("media/"+id,flags[0]).apply();changed();
                     }catch(Exception e){toast("未能保存，原主题已保留");}
                 }).setNegativeButton("取消",null).show();
         }catch(Exception e){toast("无法读取主题配置");}
