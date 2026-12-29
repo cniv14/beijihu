@@ -132,7 +132,8 @@ public final class SettingsActivity extends Activity {
     }
     private void edit(String id){
         List<String> rows=new ArrayList<>(Arrays.asList("分层动效 · 导入 / 管理 / 停用","基层 · H5","键面 · 形变与音效","上层 · 触碰反馈","药丸背景"));
-        if(!id.isEmpty())Collections.addAll(rows,"预览与选用","编辑配色和参数","导出通用主题 ZIP","删除本地主题");
+        rows.add("新建通用主题");
+        if(!id.isEmpty())Collections.addAll(rows,"预览与选用","编辑当前配色","导出通用主题 ZIP","删除本地主题");
         new AlertDialog.Builder(this).setTitle("编辑 · "+(compatible?"版本匹配":version))
             .setItems(rows.toArray(new String[0]),(d,i)->{
                 if(i<4){
@@ -141,9 +142,13 @@ public final class SettingsActivity extends Activity {
                         .putExtra(OPEN,i==0?"all":Slots.NAMES[i-1]));}
                     catch(RuntimeException e){toast("请从小狐狸设置 → 北极狐进入");}
                 }else if(i==4)startActivity(new Intent(this,PillActivity.class));
-                else if(i==5)inspect(id);
-                else if(i==6)configure(id);
-                else if(i==7){exportId=id;pick(EXPORT);}
+                else if(i==5){
+                    try{String fresh=SharedTheme.create(this);home();editPalette(fresh);}
+                    catch(Exception e){toast("新建失败，请检查存储空间及 32 份上限");}
+                }
+                else if(i==6)inspect(id);
+                else if(i==7)editPalette(id);
+                else if(i==8){exportId=id;pick(EXPORT);}
                 else new AlertDialog.Builder(this).setMessage("删除这份主题？原始导入文件不受影响。")
                     .setPositiveButton("删除",(x,w)->{
                         try{
@@ -154,6 +159,41 @@ public final class SettingsActivity extends Activity {
                         }catch(Exception err){toast("删除失败");}
                     }).setNegativeButton("取消",null).show();
             }).setNegativeButton("返回",null).show();
+    }
+    private void editPalette(String id){
+        try{
+            SharedTheme theme=load(id);
+            JSONObject palette=theme.palette();
+            ScrollView sc=new ScrollView(this);
+            LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);sc.addView(fields);
+            List<Runnable> edits=new ArrayList<>();
+            for(String mode:new String[]{"day","night"}){
+                if(!palette.has(mode))palette.put(mode,new JSONArray(palette.getJSONArray("day").toString()));
+                JSONArray tones=palette.getJSONArray(mode);
+                int index=0;
+                for(String title:new String[]{"背景","键面","文字","次要文字","强调色"}){
+                    int i=index++;
+                    TextView label=new TextView(this);
+                    label.setText((mode.equals("day")?"日间 · ":"夜间 · ")+title);fields.addView(label);
+                    EditText text=new EditText(this);text.setSingleLine(true);text.setText(tones.getString(i));
+                    fields.addView(text);
+                    edits.add(()->{
+                        String s=text.getText().toString().trim();
+                        try{SharedTheme.rgb(s);tones.put(i,s);}
+                        catch(Exception e){text.setError("请输入 #RRGGBB");text.requestFocus();throw new IllegalArgumentException(e);}
+                    });
+                }
+            }
+            AlertDialog d=new AlertDialog.Builder(this).setTitle("编辑 · "+palette.getString("name")).setView(sc)
+                .setNegativeButton("取消",null).setPositiveButton("保存",null).create();
+            d.show();
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                try{
+                    edits.forEach(Runnable::run);theme.save(this,id);d.dismiss();home();inspect(id);
+                }catch(IllegalArgumentException e){toast("请输入六位十六进制颜色");}
+                catch(Exception e){toast("保存失败，原主题已保留");}
+            });
+        }catch(Exception e){toast("配色不可用");}
     }
     private void configure(String id){
         if(id.isEmpty()){

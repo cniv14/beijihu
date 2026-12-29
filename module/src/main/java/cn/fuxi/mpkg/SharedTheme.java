@@ -42,6 +42,9 @@ final class SharedTheme {
             default:throw new IOException("清单数据无效");
         }
     }
+    static void only(JSONObject obj,String... allowed)throws IOException{
+        for(Iterator<String> it=obj.keys();it.hasNext();)check(Arrays.asList(allowed).contains(it.next()));
+    }
     static int rgb(String s)throws IOException{
         check(s.matches("#[0-9a-fA-F]{6}"));return Color.parseColor(s);
     }
@@ -61,6 +64,7 @@ final class SharedTheme {
         Set<String> names=new HashSet<>();
         for(int i=0;i<palettes.length();i++){
             JSONObject p=palettes.getJSONObject(i);
+            only(p,"name","day","night");
             String title=p.getString("name");
             check(title.matches("[一-鿿A-Za-z0-9_-]{1,24}")&&names.add(title));
             for(String field:new String[]{"day","night"}){
@@ -75,7 +79,7 @@ final class SharedTheme {
             for(String field:new String[]{"face","pressed","ink"})rgb(k.getString(field));
             if(k.has("pressedInk"))rgb(k.getString("pressedInk"));
             number(k,"radius",0,24);
-            check(!k.has("icons")&&!k.has("styles")&&!k.has("marks"));
+            only(k,"face","pressed","ink","pressedInk","radius");
         }
         if(m.has("background")){
             JSONObject bg=m.getJSONObject("background");imageName=bg.getString("src");
@@ -87,11 +91,15 @@ final class SharedTheme {
         }else{imageName=null;check(data==null);}
         check(!m.has("effect")||Arrays.asList("wave","rise").contains(m.getString("effect")));
         controls=m.has("controls")?m.getJSONArray("controls"):new JSONArray();
-        check(controls.length()<=16);
+        check(controls.length()<=16&&(!m.has("controls")||controls.length()>0));
         Set<String> ids=new HashSet<>(),switches=new HashSet<>();
         for(int i=0;i<controls.length();i++){
             JSONObject o=controls.getJSONObject(i);
             String id=o.getString("id"),type=o.getString("type");
+            only(o,"id","type","label","default","help","visibleIf","choices","min","max","step");
+            check(o.getString("label").length()>0&&o.optString("help").length()<=100);
+            check("slider".equals(type)||(!o.has("min")&&!o.has("max")&&!o.has("step")));
+            check(!o.has("choices")||"enum".equals(type)||"color".equals(type));
             check(id.matches("[a-z][a-z0-9_]{0,23}")&&ids.add(id)&&o.getString("label").length()<=32);
             check(!o.has("visibleIf")||switches.contains(o.getString("visibleIf")));
             int low=0,high=1,step=1;
@@ -103,7 +111,7 @@ final class SharedTheme {
                 check("enum".equals(type)||"color".equals(type));
                 JSONArray list=o.getJSONArray("choices");high=list.length()-1;check(high>=1&&high<=15);
                 for(int j=0;j<=high;j++){
-                    check(list.getString(j).length()<=24);
+                    check(list.getString(j).length()>0&&list.getString(j).length()<=24);
                     if("color".equals(type))rgb(list.getString(j));
                 }
             }
@@ -116,6 +124,9 @@ final class SharedTheme {
     }
     static SharedTheme read(File file)throws Exception{
         check(file.length()<=LIMIT);
+        try(DataInputStream probe=new DataInputStream(new FileInputStream(file))){
+            check(probe.readInt()==0x504b0304);
+        }
         try(ZipFile zip=new ZipFile(file)){
             check(zip.size()>=1&&zip.size()<=2);
             byte[] manifest=null,image=null;String path=null;
@@ -145,6 +156,22 @@ final class SharedTheme {
     static File root(Context c){return new File(c.getNoBackupFilesDir(),"portable");}
     static File file(Context c,String id)throws IOException{
         check(id.matches("[0-9a-f-]{36}"));return new File(root(c),id+".zip");
+    }
+    static String create(Context c)throws Exception{
+        File base=root(c);base.mkdirs();
+        String[] list=base.list((d,n)->n.endsWith(".zip"));check(list!=null&&list.length<32);
+        String id=UUID.randomUUID().toString();
+        JSONObject m=new JSONObject().put("api",2).put("version",1).put("id","polar-"+id.substring(0,8));
+        JSONArray day=new JSONArray(),night=new JSONArray();
+        for(String s:"#D6ECE4 #F6FFF9 #18332C #446A5D #19806A #C7EEE2 #487567 #C0DEDB #A0D7C5".split(" "))day.put(s);
+        for(String s:"#132C2D #284549 #EFFCF7 #97C6B3 #6CD6B0 #264B47 #6BBEA0 #284448 #386360".split(" "))night.put(s);
+        m.put("themes",new JSONArray().put(new JSONObject().put("name","自定义").put("day",day).put("night",night)));
+        m.put("effect","wave").put("controls",new JSONArray().put(new JSONObject()
+            .put("type","switch").put("id","enabled").put("label","触键光波").put("default",0)));
+        SharedTheme t=new SharedTheme(m,null);
+        t.save(c,id);
+        prefs(c).edit().putString(id,t.name).apply();
+        return id;
     }
     static String install(Context c,Uri uri)throws Exception{
         check("content".equals(uri.getScheme()));

@@ -21,3 +21,5 @@
 **北极狐 → 长按菜单 → 药丸背景** 默认跟随工具栏。关闭后设置六位 RGB 底色和 0–32 dp 圆角，可撤销上次保存或恢复默认。保存后重启小狐狸输入法进程。与动效包分开保存，停用图层不会重置药丸。
 
 [创作者清单规范](docs/wallpaper.schema.json) · [离线检查](tools/check_examples.py) · [原创音效生成源码](tools/samples.py)。在仓库根目录运行 `python3 -B tools/check_examples.py`，需要 Python 3 和 Node.js。检查不运行网页或 Android 应用。
+
+[通用主题 · 与伏羲互通](docs/PORTABLE.md)
