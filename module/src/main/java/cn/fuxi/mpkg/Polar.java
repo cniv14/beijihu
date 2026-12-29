@@ -32,7 +32,10 @@ final class Polar {
             View v=(View)m.thisObject;MotionEvent e=(MotionEvent)m.args[0];
             WallLayer l=WallLayer.find(v);
             if(l==null)return;
-            KeyMotion.play(v,e.getActionMasked(),l.motion,String.valueOf(name.get(v)));
+            if(!WallLayer.safe(ime.get())){l.cancel(v);return;}
+            org.json.JSONObject motion=l.selectedMotion();
+            if(motion==null&&v.getAnimation() instanceof KeyMotion)v.clearAnimation();
+            if(motion!=null)KeyMotion.play(v,e.getActionMasked(),motion,motion.has("keys")?String.valueOf(name.get(v)):"");
             WallLayer.feedback(v,e,ime.get());
           }catch(Throwable e){SkyHook.warn(e);}
         }

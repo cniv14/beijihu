@@ -31,7 +31,7 @@ final class Home {
      if(!home.isInstance(m.thisObject)||m.args[0]==null)return;
      Object list=m.args[0];Context c=(Context)context.get(list);
      String[] titles={"北极狐"};
-     String[] notes={"按键动效 · 动态背景 · 开发指南"};
+     String[] notes={"分层动效 · 触碰反馈 · 本地音效"};
      for(int i=0;i<titles.length;i++){
       Object row=make.newInstance(c,null);key.invoke(row,"polar_feature_"+i);
       title.set(row,titles[i]);summary.set(row,notes[i]);rows.put(row,i);add.invoke(list,row);

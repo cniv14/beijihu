@@ -12,6 +12,7 @@ final class WallPack {
         int dot=path.lastIndexOf('.');
         if(dot<0)return null;
         switch(path.substring(dot+1)){
+            case "wav":return "audio/wav";
             case "moc3":return "application/octet-stream";
             case "html":return "text/html";
             case "css":return "text/css";
